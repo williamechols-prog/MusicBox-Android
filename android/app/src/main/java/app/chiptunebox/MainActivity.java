@@ -132,7 +132,10 @@ public class MainActivity extends Activity {
 
         DisplayMetrics dm = getResources().getDisplayMetrics();
         float wdp = dm.widthPixels / dm.density, hdp = dm.heightPixels / dm.density - 72f;   // leave room for the status and navigation bars
-        scale = Math.max(0.6f, Math.min(1.15f, Math.min(wdp / 390f, hdp / 800f)));
+        boolean wide = dm.widthPixels > dm.heightPixels;
+        if (wide) hdp = dm.heightPixels / dm.density;                       // full screen in landscape
+        scale = wide ? Math.max(0.4f, Math.min(1.6f, Math.min(wdp / 800f, hdp / 420f)))
+                     : Math.max(0.6f, Math.min(1.15f, Math.min(wdp / 390f, hdp / 800f)));
 
         Window w = getWindow();
         w.setStatusBarColor(0xFF050506);
@@ -154,24 +157,36 @@ public class MainActivity extends Activity {
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(px(14), px(20), px(14), px(14));
-        inner.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout side = col;
+        if (wide) {                       // two columns: player on the left, styles and tools on the right
+            LinearLayout both = hbox();
+            both.setPadding(px(18), px(8), px(18), px(8));
+            side = new LinearLayout(this);
+            side.setOrientation(LinearLayout.VERTICAL);
+            both.addView(col, lp(0, -1, 1, 0, 0, 7, 0));
+            both.addView(side, lp(0, -1, 1, 7, 0, 0, 0));
+            inner.addView(both, new FrameLayout.LayoutParams(-1, -1));
+        } else {
+            col.setPadding(px(14), px(20), px(14), px(14));
+            inner.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        }
         frame.addView(new Skin.Hardware(this), new FrameLayout.LayoutParams(-1, -1));
 
-        buildPlaque(col);
+        buildPlaque(col, wide);
         buildSegments(col);
         buildDisplay(col);
-        buildLookRow(col);
+        if (!wide) buildLookRow(col);
         buildTransport(col);
-        buildStyleGrid(col);
-        buildTools(col);
+        if (wide) buildLookRow(side);
+        buildStyleGrid(side);
+        buildTools(side);
 
         setContentView(outer);
         applyLook();
         handleIntent(getIntent());
     }
 
-    private void buildPlaque(LinearLayout col) {
+    private void buildPlaque(LinearLayout col, boolean wide) {
         TextView plaque = label("SONORINE", 20, Skin.INK, true);
         plaque.setTypeface(Skin.font(this, "cinzel.ttf", 800, Typeface.SERIF));
         plaque.setLetterSpacing(0.22f);
@@ -180,7 +195,12 @@ public class MainActivity extends Activity {
         pl.setCornerRadius(px(8));
         pl.setStroke(px(1.5f), Skin.BRASS_EDGE);
         plaque.setBackground(pl);
-        col.addView(plaque, row(38, 28, 6, 28, 8));
+        TextView home = key("\u2039 HOME", Skin.Kind.STEEL, 12, 8);
+        home.setOnClickListener(v -> finish());
+        LinearLayout top = hbox();
+        top.addView(home, lp(px(78), -1, 0, 0, 0, 8, 0));
+        top.addView(plaque, lp(0, -1, 1, 0, 0, 0, 0));
+        col.addView(top, wide ? row(34, 0, 0, 0, 6) : row(38, 14, 6, 14, 8));
     }
 
     private void buildSegments(LinearLayout col) {
@@ -450,6 +470,14 @@ public class MainActivity extends Activity {
 
     private void addEven(LinearLayout r, TextView... ks) {
         for (int i = 0; i < ks.length; i++) r.addView(ks[i], lp(0, -1, 1, 0, 0, i == ks.length - 1 ? 0 : 5, 0));
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        if (focus && dm.widthPixels > dm.heightPixels) getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
     }
 
     @Override

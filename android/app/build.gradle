@@ -11,7 +11,7 @@ android {
         minSdk 29
         targetSdk 34
         versionCode 9
-        versionName "4.5"
+        versionName "4.5-echo"
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
     }
 

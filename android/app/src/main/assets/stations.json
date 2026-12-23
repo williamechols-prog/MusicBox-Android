@@ -1,0 +1,12 @@
+[
+ {"call":"KSTI","name":"Strait 102","place":"Port Angeles","urls":["https://crystalout.surfernetwork.com:8001/KSTI-FM_MP3"]},
+ {"call":"KWJJ","name":"The Wolf","place":"Portland","urls":[]},
+ {"call":"KUPL","name":"The Bull","place":"Portland","urls":[]},
+ {"call":"KSHR","name":"K-Shore","place":"Coos Bay","urls":[]},
+ {"call":"KBDN","name":"Real Country","place":"Coos Bay","urls":[]},
+ {"call":"KKXK","name":"KIX Country","place":"Montrose","urls":[]},
+ {"call":"KYGO","name":"KYGO","place":"Denver","urls":[]},
+ {"call":"KFWR","name":"The Ranch","place":"Fort Worth","urls":["https://playerservices.streamtheworld.com/api/livestream-redirect/KFWRFMAAC.aac"]},
+ {"call":"KKYX","name":"Country Legends","place":"San Antonio","urls":[]},
+ {"call":"KOKE","name":"KOKE FM","place":"Austin","urls":[]}
+]
