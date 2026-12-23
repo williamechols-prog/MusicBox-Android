@@ -17,6 +17,9 @@ jobs:
           curl -fL --retry 3 -o android/app/src/main/assets/GeneralUser-GS.sf2 \
             https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/main/GeneralUser-GS.sf2
           echo "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe  android/app/src/main/assets/GeneralUser-GS.sf2" | sha256sum -c -
+      - name: Install ffmpeg (the runner no longer includes it)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
       - name: Build the premium Studio bank (sampled piano and basses)
         run: |
           set -e
