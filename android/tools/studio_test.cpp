@@ -5,8 +5,9 @@
 #include <string.h>
 #include <math.h>
 #include <vector>
-extern int gStudioMute; void st_debug_dump(int, uint32_t);
+extern int gStudioMute, gStudioNoShape; void st_debug_dump(int, uint32_t);
 int main(int argc, char **argv) {
+  if (getenv("NOSHAPE")) gStudioNoShape = 1;
   if (getenv("MUTE")) gStudioMute = atoi(getenv("MUTE"));
   if (getenv("DUMP")) { st_debug_dump(atoi(argv[1]), (uint32_t)atoll(argv[2])); return 0; }
   if (getenv("MIDI")) { static unsigned char buf[1<<20]; int n = st_midi(atoi(argv[1]), (uint32_t)atoll(argv[2]), buf, sizeof buf); FILE *m = fopen(getenv("MIDI"), "wb"); fwrite(buf, 1, n, m); fclose(m); }

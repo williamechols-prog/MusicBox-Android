@@ -4,6 +4,11 @@ A generative music player for your phone. It writes its own songs, plays them wi
 or with a built-in synthesizer (Retro Synth), keeps playing in the background, and can save, share and export songs.
 (The package id is still `app.chiptunebox`, so this installs over the older Chiptune Box.)
 
+## Version 4.1: notes that ring and join
+Notes used to stop exactly where the score ends, which sounded on-and-off. Now: automatic sustain pedal for piano-type chords (held until the chord changes),
+legato on melodies, basses, strings, brass and pads (each note flows into the next), sustained pads and strings overlap their changes, and every General MIDI instrument family has a minimum release
+(and attack for bowed strings, brass and pads) so notes fade out instead of being cut. Funk, Reggae, Celtic, Arcade and BPM keep their short stabs on purpose. Retro Synth envelopes were retuned too.
+
 ## Version 4: Sonorine
 - **Two modes, one composer.** *Studio* has 20 styles played by sampled instruments. *Retro Synth* has 8 of them
   (Arcade, Ambient, Night Drive, Pop, Classical, Deep Drone, BPM, Random) played by oscillators and noise drums.

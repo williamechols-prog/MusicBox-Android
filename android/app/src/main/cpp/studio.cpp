@@ -17,6 +17,7 @@
 
 static const int SR = 44100;
 int gStudioMute = 0;   // test hook: bit per role to silence
+int gStudioNoShape = 0; // test hook: skip the sustain shaping
 
 // ===================================================================== random numbers
 struct Rng {
@@ -653,6 +654,78 @@ struct Composer {
     }
   }
 
+  // ---- sustain: lets notes ring and join the way a player's hands, pedal and bow would
+  enum { C_TIGHT = 0, C_LEGATO, C_PEDAL, C_SUSTAIN };
+  static int famOf(int p) {   // instrument family from a General MIDI program (1000+ are the premium piano and basses)
+    if (p >= 1001) return 2;                       // basses
+    if (p == 1000 || (p >= 0 && p <= 5) || p == 7) return 1;   // piano
+    if (p == 6) return 5;                          // harpsichord
+    if ((p >= 8 && p <= 15) || p == 46) return 3;  // bells, mallets, harp: they ring on their own
+    if (p >= 24 && p <= 31) return 4;              // guitars
+    if (p >= 32 && p <= 39) return 2;
+    if (p == 45) return 5;                         // pizzicato
+    if (p >= 16 && p <= 23) return 6;              // organs and accordion
+    if ((p >= 40 && p <= 44) || (p >= 48 && p <= 63) || (p >= 64 && p <= 95)) return 6;   // strings, choirs, brass, reeds, leads, pads
+    return 5;
+  }
+  int catFor(int role) const {
+    if (role == R_DRUM) return C_TIGHT;
+    int kind = sd->retro, fam;
+    if (sg->retro) {
+      if (kind == 1) return role == R_PAD ? C_SUSTAIN : C_TIGHT;           // chip: punchy on purpose
+      fam = role == R_CHORD ? (kind == 2 ? 1 : 6) : (role == R_BASS ? 2 : 6);
+    } else {
+      int p = sg->prog[role]; if (p < 0) return C_TIGHT; fam = famOf(p);
+    }
+    switch (role) {
+      case R_CHORD: { static const bool hold[19] = {1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0}; if (!hold[feel < 0 ? 0 : (feel > 18 ? 18 : feel)]) return C_TIGHT;
+        return fam == 1 ? C_PEDAL : (fam == 6 || fam == 4 || fam == 3) ? C_SUSTAIN : C_TIGHT; }
+      case R_PAD: return C_SUSTAIN;
+      case R_BASS: return C_LEGATO;
+      default: return (fam == 5) ? C_TIGHT : C_LEGATO;                     // melody and the doubling voice
+    }
+  }
+  void shapeNotes() {
+    std::vector<Nt> &nt = sg->notes;
+    const float st = sg->stepSec;
+    // where the chord changes
+    std::vector<float> chg;
+    const Chord *prev = nullptr;
+    for (int b = 0; b < sg->nBars; b++) for (int h = 0; h < 2; h++) {
+      const Chord &c = sg->ch[h][b];
+      if (prev && (prev->root != c.root || prev->n != c.n || memcmp(prev->iv, c.iv, sizeof(int) * (c.n < 7 ? c.n : 7)) != 0))
+        chg.push_back(h == 0 ? sg->barT[b] : sg->barT[b] + sg->barLen[b] * 0.5f);
+      prev = &c;
+    }
+    const float barSec = st * S;
+    const bool tightBass = (feel == 11 || feel == 13 || feel == 18);
+    for (int r = 0; r < NR; r++) {
+      int cat = catFor(r); if (cat == C_TIGHT) continue;
+      std::vector<int> idx; for (int i = 0; i < (int)nt.size(); i++) if (nt[i].role == r) idx.push_back(i);   // already in time order
+      for (size_t a = 0; a < idx.size(); a++) {
+        Nt &n = nt[idx[a]];
+        float nextOn = 1e9f;
+        for (size_t b = a + 1; b < idx.size(); b++) if (nt[idx[b]].t0 > n.t0 + 0.09f) { nextOn = nt[idx[b]].t0; break; }
+        float want = n.t1;
+        if (cat == C_LEGATO) {
+          float maxGap = (tightBass && r == R_BASS ? 1.2f : 3.5f) * st;
+          if (nextOn < 1e8f && nextOn - n.t1 <= maxGap) want = nextOn + 0.04f;
+          else want = n.t1 + 0.06f;                              // a little more breath before a longer rest
+        } else if (cat == C_PEDAL) {
+          float ce = 1e9f; for (float c : chg) if (c > n.t0 + 0.02f) { ce = c; break; }
+          float cap = (n.t1 - n.t0 < 2.0f * st) ? 3.0f * st : 2.0f * barSec;     // short stabs are only helped a little
+          float to = std::min(ce + 0.05f, n.t0 + cap);
+          if (nextOn < 1e8f && S == 16 && nextOn - n.t0 < 1.9f * st) to = std::min(to, nextOn + 0.2f);   // busy figures keep their shape
+          want = std::max(want, to);
+        } else {   // sustain: held until the next hit, which it then overlaps
+          float to = nextOn < 1e8f ? nextOn + 0.05f : n.t1 + 0.4f;
+          want = std::max(want, std::min(to, n.t0 + 2.0f * barSec));
+        }
+        n.t1 = want;
+      }
+    }
+  }
+
   void compose(Song &song, int style, uint32_t seed, const StyleDef *defs) {
     seed &= 0x7FFFFFFFu; if (!seed) seed = 1;
     const int retroFlag = (style >> 5) & 1; style &= 31;
@@ -821,6 +894,7 @@ struct Composer {
     }
     // finish: sort out overlaps, compute the end
     std::stable_sort(song.notes.begin(), song.notes.end(), [](const Nt &a, const Nt &b) { return a.t0 < b.t0; });
+    if (!gStudioNoShape) shapeNotes();
     int lastOn[NR][128]; for (int r = 0; r < NR; r++) for (int k = 0; k < 128; k++) lastOn[r][k] = -1;
     float endT = 0;
     for (int i = 0; i < (int)song.notes.size(); i++) {
@@ -1152,10 +1226,41 @@ struct Studio {
 static Studio *gSt[2] = {nullptr, nullptr};
 static Studio *S_(int i) { i &= 1; if (!gSt[i]) { gSt[i] = new Studio(); } return gSt[i]; }
 
+// Envelope floors per General MIDI family, so notes close with a fade that suits the instrument instead of a cut.
+static void tuneBank(tsf *f) {
+  if (!f) return;
+  for (int i = 0; i < f->presetNum; i++) {
+    struct tsf_preset &p = f->presets[i];
+    if (p.bank != 0 || p.preset > 127) continue;       // drum kits keep their own envelopes
+    int n = p.preset; float rel, att = 0.003f;
+    if (n <= 7) rel = 0.45f;                           // pianos
+    else if (n <= 15) rel = 0.6f;                      // bells and mallets
+    else if (n <= 23) rel = 0.12f;                     // organs
+    else if (n <= 31) rel = 0.25f;                     // guitars
+    else if (n <= 39) rel = 0.18f;                     // basses
+    else if (n <= 44) { rel = 0.45f; att = 0.035f; }   // bowed strings
+    else if (n == 45) rel = 0.12f;
+    else if (n == 46) rel = 0.7f;                      // harp
+    else if (n <= 51) { rel = 0.5f; att = 0.04f; }     // string ensembles
+    else if (n <= 54) { rel = 0.55f; att = 0.06f; }    // choirs
+    else if (n <= 63) { rel = 0.25f; att = 0.02f; }    // brass
+    else if (n <= 79) { rel = 0.25f; att = 0.015f; }   // reeds and pipes
+    else if (n <= 87) rel = 0.22f;                     // synth leads
+    else if (n <= 95) { rel = 0.9f; att = 0.14f; }     // pads
+    else rel = 0.5f;
+    for (int j = 0; j < p.regionNum; j++) {
+      struct tsf_envelope &e = p.regions[j].ampenv;
+      if (e.release < rel) e.release = rel;
+      if (e.attack < att) e.attack = att;
+    }
+  }
+}
+
 bool st_load_font(const char *path) {
   std::lock_guard<std::mutex> g(gFontLock);
   if (gBase) return true;
   gBase = tsf_load_filename(path);
+  tuneBank(gBase);
   return gBase != nullptr;
 }
 bool st_font_loaded() { return gBase != nullptr; }
