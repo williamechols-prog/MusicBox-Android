@@ -35,10 +35,10 @@ JNIEXPORT void JNICALL Java_app_chiptunebox_Native_nRender(JNIEnv *env, jclass, 
 }
 
 JNIEXPORT jintArray JNICALL Java_app_chiptunebox_Native_nInfo(JNIEnv *env, jclass, jint inst) {
-  int32_t tmp[8];
+  int32_t tmp[10];
   cb_info(inst, tmp);
-  jintArray arr = env->NewIntArray(8);
-  if (arr) env->SetIntArrayRegion(arr, 0, 8, (const jint *)tmp);
+  jintArray arr = env->NewIntArray(10);
+  if (arr) env->SetIntArrayRegion(arr, 0, 10, (const jint *)tmp);
   return arr;
 }
 
@@ -55,6 +55,16 @@ JNIEXPORT jboolean JNICALL Java_app_chiptunebox_Native_nLoadFont(JNIEnv *env, jc
   env->ReleaseStringUTFChars(path, c);
   return ok ? JNI_TRUE : JNI_FALSE;
 }
+
+JNIEXPORT jboolean JNICALL Java_app_chiptunebox_Native_nLoadPremium(JNIEnv *env, jclass, jstring path) {
+  const char *c = env->GetStringUTFChars(path, nullptr);
+  if (!c) return JNI_FALSE;
+  bool ok = cb_load_premium(c);
+  env->ReleaseStringUTFChars(path, c);
+  return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL Java_app_chiptunebox_Native_nPremiumReady(JNIEnv *, jclass) { return cb_premium_ready() ? JNI_TRUE : JNI_FALSE; }
 
 JNIEXPORT jboolean JNICALL Java_app_chiptunebox_Native_nFontReady(JNIEnv *, jclass) { return cb_font_ready() ? JNI_TRUE : JNI_FALSE; }
 

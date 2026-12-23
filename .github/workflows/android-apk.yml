@@ -17,6 +17,22 @@ jobs:
           curl -fL --retry 3 -o android/app/src/main/assets/GeneralUser-GS.sf2 \
             https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/main/GeneralUser-GS.sf2
           echo "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe  android/app/src/main/assets/GeneralUser-GS.sf2" | sha256sum -c -
+      - name: Build the premium Studio bank (sampled piano and basses)
+        run: |
+          set -e
+          pip install numpy
+          mkdir -p bankwork/src/salamander bankwork/src/meatbass bankwork/src/growlybass
+          cd bankwork
+          curl -fL --retry 3 -o sal.zip https://codeload.github.com/sfzinstruments/SalamanderGrandPiano/zip/3382bf9496bba2486f5ab0de55a264d1dfc38404
+          curl -fL --retry 3 -o meat.zip https://codeload.github.com/sfzinstruments/karoryfer.meatbass/zip/ac9e859564bda286ab5ec672d00ff1aa2fef2895
+          curl -fL --retry 3 -o growly.zip https://codeload.github.com/sfzinstruments/karoryfer.growlybass/zip/4f483268fc66b5a6d5781d421c0d11b8d08d3fc6
+          unzip -q sal.zip -d salx && mv salx/*/* src/salamander/
+          unzip -q meat.zip -d src/meatbass
+          unzip -q growly.zip -d src/growlybass
+          cd ..
+          python3 android/bank/build_bank.py bankwork/src android/app/src/main/assets/StudioBank.sf2
+          ls -l android/app/src/main/assets
+          rm -rf bankwork
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -31,5 +47,5 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: ChiptuneBox-apk
+          name: Sonorine-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk

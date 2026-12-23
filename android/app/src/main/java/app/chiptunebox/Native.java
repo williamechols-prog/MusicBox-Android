@@ -14,23 +14,46 @@ final class Native {
     static native void nStart(int inst, int style, int seed, boolean autoOn);
     static native void nRequest(int inst, int style, int seed);
     static native void nSetAuto(int inst, boolean on);
+    static native boolean nLoadPremium(String path);
+    static native boolean nPremiumReady();
     static native void nSetVolume(int inst, int v);
     static native void nSetStage(int inst, int width, int space, int tone);
     static native void nRender(int inst, short[] buf, int frames);
-    /** style, seed, key (0..11), bpm, auto (0/1), layers, volume, changing (0/1) */
+    /** style (+32 for Retro), seed, key (0..11), bpm, auto (0/1), layers, elapsed s, changing (0/1), length s, minor (0/1) */
     static native int[] nInfo(int inst);
     static native String nStyleName(int i);
     static native int nStyleCount();
     /** Loads the SoundFont for the Studio styles (once). */
     static native boolean nLoadFont(String path);
     static native boolean nFontReady();
-    /** A Standard MIDI File of a Studio song, or null for a chip style. */
+    /** A Standard MIDI File of a song. */
     static native byte[] nMidi(int style, int seed);
-    /** Length in seconds of a whole Studio song (0 for chip styles). */
+    /** Length in seconds of a whole song. */
     static native int nSongSeconds(int style, int seed);
 
-    /** Styles below this number are the chip synth; the rest are the sampled-instrument Studio styles. */
-    static final int CHIP_STYLES = 15;
+    /** A style number is the Studio style id (0..19) plus RETRO (32) when Retro Synth should play it. */
+    static final int RETRO = 32;
+    static final int STUDIO_COUNT = 20;
+    /** The styles that have a Retro Synth voicing, in the order they appear on the keys. */
+    static final int[] RETRO_IDS = {13, 14, 15, 12, 16, 17, 18, 19};
+
+    static boolean isRetro(int style) { return (style & RETRO) != 0; }
+
+    static boolean retroHas(int id) { for (int r : RETRO_IDS) if (r == id) return true; return false; }
+
+    /** The same song idea in the other mode (Retro falls back to Arcade if that style has no Retro voicing). */
+    static int switchMode(int style, boolean toRetro) {
+        int id = style & 31;
+        if (toRetro) return (retroHas(id) ? id : RETRO_IDS[0]) | RETRO;
+        return id;
+    }
+
+    static int randomSeed(java.util.Random rnd) { return (rnd.nextInt() & 0x7FFFFFFF) | 1; }
+
+    /** Old builds stored style numbers with a different meaning; forget them once. */
+    static void migrate(android.content.SharedPreferences p) {
+        if (p.getInt("layout", 0) < 4) p.edit().remove("style").putInt("layout", 4).remove("saved").apply();
+    }
 
     private Native() {}
 

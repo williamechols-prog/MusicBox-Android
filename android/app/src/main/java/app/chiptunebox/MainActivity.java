@@ -20,12 +20,18 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.util.DisplayMetrics;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -36,57 +42,75 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
-    // palette: a dark console with an amber accent
-    private static final int BG = 0xFF0D1117, CARD = 0xFF161B22, EDGE = 0xFF30363D;
-    private static final int TEXT = 0xFFE6EDF3, MUTED = 0xFF8B949E, AMBER = 0xFFF2A93B, TEAL = 0xFF3DD6C6, DARK = 0xFF0D1117;
+    private static final int TEXT = 0xFFE6EDF3, MUTED = 0xFF8B949E;
     private static final int DIALOG = android.R.style.Theme_Material_Dialog_Alert;
     private static final int RATE = 44100;
 
     private SharedPreferences prefs;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView tvStyle, tvKey, tvCode, tvMode, tvVol, btnPlay, chipAuto;
-    private TextView[] chips;
-    private SeekBar seek;
+    private float scale = 1f;
+
+    // display
+    private LinearLayout glassBox;
+    private TextView tvMode, tvStyle, tvKey, tvCode, tvElapsed, tvTotal;
+    private Skin.LedBar led;
+    private TextView[] lookKeys;
+    private int look;
+    // controls
+    private TextView btnPlay, keyAuto, keyLock, segStudio, segRetro;
+    private TextView[] styleKeys = new TextView[Native.STUDIO_COUNT];
+    private LinearLayout gridBox;
+    private boolean gridRetro;
     private volatile boolean exporting;
 
     // ---------------------------------------------------------------- small UI helpers
+    /** Design units are dp on a 390 x 800 screen, scaled down when the phone is smaller. */
+    private int px(float v) { return Math.max(1, Math.round(v * getResources().getDisplayMetrics().density * scale)); }
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
-    private GradientDrawable round(int fill, int stroke, int radiusDp) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(fill);
-        d.setCornerRadius(dp(radiusDp));
-        if (stroke != 0) d.setStroke(dp(1), stroke);
-        return d;
-    }
-
-    private TextView label(String text, int sp, int color, boolean bold) {
+    private TextView label(String text, float sp, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(text);
-        t.setTextSize(sp);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * scale);
         t.setTextColor(color);
+        t.setIncludeFontPadding(false);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         return t;
     }
 
-    private TextView button(String text, boolean filled) {
-        TextView t = label(text, 14, filled ? DARK : TEXT, true);
+    private TextView key(String text, Skin.Kind kind, float sp, float radius) {
+        TextView t = label(text, sp, Skin.keyText(kind, false), true);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(14), dp(12), dp(14), dp(12));
-        t.setBackground(round(filled ? AMBER : CARD, filled ? 0 : EDGE, 12));
+        t.setSingleLine(true);
         t.setClickable(true);
+        t.setLetterSpacing(0.04f);
+        setKey(t, kind, false, radius);
         return t;
     }
 
-    private LinearLayout.LayoutParams lp(int w, int h, float weight, int l, int t, int r, int b) {
+    private void setKey(TextView t, Skin.Kind kind, boolean lit, float radius) {
+        String state = kind.name() + lit + radius + scale;
+        if (state.equals(t.getTag())) return;     // nothing changed: keep the drawable
+        t.setTag(state);
+        t.setBackground(Skin.key(kind, lit, px(radius), px(3.5f)));
+        t.setTextColor(Skin.keyText(kind, lit));
+        t.setPadding(px(4), px(2), px(4), px(5));
+    }
+
+    private LinearLayout.LayoutParams lp(int w, int h, float weight, float l, float t, float r, float b) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h, weight);
-        p.setMargins(dp(l), dp(t), dp(r), dp(b));
+        p.setMargins(px(l), px(t), px(r), px(b));
         return p;
     }
 
-    private LinearLayout row() {
+    private LinearLayout.LayoutParams row(float h, float l, float t, float r, float b) {
+        return lp(ViewGroup.LayoutParams.MATCH_PARENT, px(h), 0, l, t, r, b);
+    }
+
+    private LinearLayout hbox() {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         return r;
@@ -102,123 +126,242 @@ public class MainActivity extends Activity {
         final Context appCtx = getApplicationContext();
         new Thread(() -> FontStore.ensure(appCtx), "sound-bank").start();
         prefs = getSharedPreferences(PlayerService.PREFS, MODE_PRIVATE);
-        final int styles = Native.nStyleCount();
+        Native.migrate(prefs);
+        look = Math.max(0, Math.min(Skin.LOOKS.length - 1, prefs.getInt("look", 0)));
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(BG);
-        scroll.setFillViewport(true);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(28), dp(18), dp(28));
-        scroll.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        float wdp = dm.widthPixels / dm.density, hdp = dm.heightPixels / dm.density - 72f;   // leave room for the status and navigation bars
+        scale = Math.max(0.6f, Math.min(1.15f, Math.min(wdp / 390f, hdp / 800f)));
 
-        TextView head = label("CHIPTUNE BOX", 13, AMBER, true);
-        head.setLetterSpacing(0.25f);
-        root.addView(head);
-        root.addView(label("music that writes itself", 13, MUTED, false), lp(-2, -2, 0, 0, 2, 0, 16));
+        Window w = getWindow();
+        w.setStatusBarColor(0xFF050506);
+        w.setNavigationBarColor(0xFF050506);
 
-        // now playing
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(20), dp(20), dp(20), dp(18));
-        card.setBackground(round(CARD, EDGE, 18));
-        tvStyle = label("", 32, TEXT, true);
-        tvKey = label("", 15, TEAL, false);
-        tvCode = label("", 15, TEXT, true);
-        tvCode.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        tvMode = label("", 12, MUTED, false);
-        card.addView(tvStyle);
-        card.addView(tvKey, lp(-2, -2, 0, 0, 2, 0, 12));
-        LinearLayout codeRow = row();
-        codeRow.setGravity(Gravity.CENTER_VERTICAL);
-        codeRow.addView(label("SONG CODE   ", 11, MUTED, true));
+        FrameLayout outer = new FrameLayout(this);
+        outer.setBackgroundColor(0xFF050506);
+
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackground(Skin.metal(px(34)));
+        frame.setPadding(px(7), px(7), px(7), px(7));
+        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        fp.setMargins(px(6), px(6), px(6), px(6));
+        outer.addView(frame, fp);
+
+        FrameLayout inner = new FrameLayout(this);
+        inner.addView(new Skin.CarbonView(this, px(28)), new FrameLayout.LayoutParams(-1, -1));
+        frame.addView(inner, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(px(14), px(20), px(14), px(14));
+        inner.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        frame.addView(new Skin.Hardware(this), new FrameLayout.LayoutParams(-1, -1));
+
+        buildPlaque(col);
+        buildSegments(col);
+        buildDisplay(col);
+        buildLookRow(col);
+        buildTransport(col);
+        buildStyleGrid(col);
+        buildTools(col);
+
+        setContentView(outer);
+        applyLook();
+        handleIntent(getIntent());
+    }
+
+    private void buildPlaque(LinearLayout col) {
+        TextView plaque = label("SONORINE", 20, Skin.INK, true);
+        plaque.setTypeface(Skin.font(this, "cinzel.ttf", 800, Typeface.SERIF));
+        plaque.setLetterSpacing(0.22f);
+        plaque.setGravity(Gravity.CENTER);
+        GradientDrawable pl = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {Skin.BRASS_HI, Skin.BRASS_MID, Skin.BRASS_LO});
+        pl.setCornerRadius(px(8));
+        pl.setStroke(px(1.5f), Skin.BRASS_EDGE);
+        plaque.setBackground(pl);
+        col.addView(plaque, row(38, 28, 6, 28, 8));
+    }
+
+    private void buildSegments(LinearLayout col) {
+        LinearLayout seg = hbox();
+        segStudio = key("STUDIO", Skin.Kind.WOOD, 12, 9);
+        segRetro = key("RETRO SYNTH", Skin.Kind.WOOD, 12, 9);
+        seg.addView(segStudio, lp(0, -1, 1, 0, 0, 4, 0));
+        seg.addView(segRetro, lp(0, -1, 1, 4, 0, 0, 0));
+        col.addView(seg, row(34, 0, 0, 0, 8));
+        segStudio.setOnClickListener(v -> setMode(false));
+        segRetro.setOnClickListener(v -> setMode(true));
+    }
+
+    private void buildDisplay(LinearLayout col) {
+        LinearLayout bezel = new LinearLayout(this);
+        bezel.setBackground(Skin.bezel(px(16)));
+        bezel.setPadding(px(7), px(7), px(7), px(7));
+        glassBox = new LinearLayout(this);
+        glassBox.setOrientation(LinearLayout.VERTICAL);
+        glassBox.setGravity(Gravity.CENTER_HORIZONTAL);
+        glassBox.setPadding(px(12), px(10), px(12), px(10));
+        bezel.addView(glassBox, new LinearLayout.LayoutParams(-1, -1));
+
+        tvMode = label("", 11, 0, true);
+        tvMode.setLetterSpacing(0.2f);
+        tvMode.setGravity(Gravity.CENTER);
+        tvStyle = label("", 34, 0, true);
+        tvStyle.setGravity(Gravity.CENTER);
+        tvStyle.setSingleLine(true);
+        tvStyle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tvKey = label("", 14, 0, false);
+        tvKey.setGravity(Gravity.CENTER);
+        tvKey.setSingleLine(true);
+        tvCode = label("", 15, 0, true);
+        tvCode.setGravity(Gravity.CENTER);
+        tvCode.setPadding(px(14), px(4), px(14), px(4));
+        led = new Skin.LedBar(this);
+        tvElapsed = label("0:00", 11, 0, false);
+        tvTotal = label("0:00", 11, 0, false);
+
+        glassBox.addView(tvMode, lp(-1, -2, 0, 0, 0, 0, 0));
+        glassBox.addView(spacer(), lp(-1, 0, 1, 0, 0, 0, 0));
+        glassBox.addView(tvStyle, lp(-1, -2, 0, 0, 0, 0, 0));
+        glassBox.addView(tvKey, lp(-1, -2, 0, 0, 6, 0, 0));
+        glassBox.addView(spacer(), lp(-1, 0, 1, 0, 0, 0, 0));
+        LinearLayout codeRow = hbox();
+        codeRow.setGravity(Gravity.CENTER);
         codeRow.addView(tvCode);
-        card.addView(codeRow);
-        card.addView(tvMode, lp(-2, -2, 0, 0, 10, 0, 0));
-        root.addView(card, lp(-1, -2, 0, 0, 0, 0, 14));
+        glassBox.addView(codeRow, lp(-1, -2, 0, 0, 0, 0, 8));
+        glassBox.addView(led, lp(-1, px(9), 0, 0, 0, 0, 3));
+        LinearLayout times = hbox();
+        times.addView(tvElapsed, lp(0, -2, 1, 0, 0, 0, 0));
+        tvTotal.setGravity(Gravity.END);
+        times.addView(tvTotal, lp(0, -2, 1, 0, 0, 0, 0));
+        glassBox.addView(times, lp(-1, -2, 0, 0, 0, 0, 0));
+        col.addView(bezel, lp(-1, 0, 1.55f, 0, 0, 0, 7));
+    }
 
-        // transport
-        LinearLayout transport = row();
-        TextView prev = button("\u25C0  Style", false);
-        btnPlay = button("Play", true);
-        TextView next = button("Style  \u25B6", false);
-        transport.addView(prev, lp(0, -2, 1, 0, 0, 6, 0));
-        transport.addView(btnPlay, lp(0, -2, 1.3f, 0, 0, 6, 0));
-        transport.addView(next, lp(0, -2, 1, 0, 0, 0, 0));
-        root.addView(transport, lp(-1, -2, 0, 0, 0, 0, 8));
+    private View spacer() { return new View(this); }
 
-        LinearLayout second = row();
-        TextView newSong = button("New song", false);
-        chipAuto = button("Auto", false);
-        second.addView(newSong, lp(0, -2, 1, 0, 0, 6, 0));
-        second.addView(chipAuto, lp(0, -2, 1, 0, 0, 0, 0));
-        root.addView(second, lp(-1, -2, 0, 0, 0, 0, 16));
+    private void buildLookRow(LinearLayout col) {
+        LinearLayout r = hbox();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        TextView lab = label("DISPLAY", 10, 0xFFB9A774, true);
+        lab.setLetterSpacing(0.18f);
+        r.addView(lab, lp(-2, -2, 0, 2, 0, 8, 0));
+        lookKeys = new TextView[Skin.LOOKS.length];
+        for (int i = 0; i < Skin.LOOKS.length; i++) {
+            TextView k = key(Skin.LOOKS[i].name, Skin.Kind.STEEL, 9, 7);
+            k.setAutoSizeTextTypeUniformWithConfiguration(5, 9, 1, TypedValue.COMPLEX_UNIT_SP);
+            final int idx = i;
+            k.setOnClickListener(v -> { look = idx; prefs.edit().putInt("look", idx).apply(); applyLook(); });
+            lookKeys[i] = k;
+            r.addView(k, lp(0, -1, 1, i == 0 ? 0 : 3, 0, 0, 0));
+        }
+        col.addView(r, row(26, 0, 0, 0, 8));
+    }
 
-        // volume
-        LinearLayout volRow = row();
-        volRow.setGravity(Gravity.CENTER_VERTICAL);
-        volRow.addView(label("VOLUME", 11, MUTED, true));
-        tvVol = label("", 12, MUTED, false);
-        tvVol.setGravity(Gravity.END);
-        volRow.addView(tvVol, lp(0, -2, 1, 0, 0, 0, 0));
-        root.addView(volRow);
-        seek = new SeekBar(this);
-        seek.setMax(255);
-        seek.setProgress(prefs.getInt("vol", 128));
-        root.addView(seek, lp(-1, -2, 0, 0, 2, 0, 18));
+    private void buildTransport(LinearLayout col) {
+        LinearLayout t = hbox();
+        TextView prev = key("\u23EE", Skin.Kind.WOOD, 20, 14);
+        btnPlay = key("PLAY", Skin.Kind.BRASS, 18, 26);
+        TextView next = key("\u23ED", Skin.Kind.WOOD, 20, 14);
+        t.addView(prev, lp(0, -1, 1, 0, 0, 7, 0));
+        t.addView(btnPlay, lp(0, -1, 1.7f, 0, 0, 7, 0));
+        t.addView(next, lp(0, -1, 1, 0, 0, 0, 0));
+        col.addView(t, row(54, 0, 0, 0, 8));
 
-        // styles: Studio (real instruments) first, then Chip
-        chips = new TextView[styles];
-        addStyleGroup(root, "STUDIO  \u00b7  real instruments", Native.CHIP_STYLES, styles, true);
-        addStyleGroup(root, "CHIP  \u00b7  retro synth", 0, Native.CHIP_STYLES, false);
+        LinearLayout r = hbox();
+        TextView newSong = key("NEW SONG", Skin.Kind.BRASS, 12, 11);
+        keyAuto = key("AUTO", Skin.Kind.WOOD, 12, 11);
+        keyLock = key("LOCK", Skin.Kind.WOOD, 12, 11);
+        r.addView(newSong, lp(0, -1, 1.5f, 0, 0, 6, 0));
+        r.addView(keyAuto, lp(0, -1, 1, 0, 0, 6, 0));
+        r.addView(keyLock, lp(0, -1, 1, 0, 0, 0, 0));
+        col.addView(r, row(36, 0, 0, 0, 10));
 
-        // songs
-        root.addView(label("THIS SONG", 11, MUTED, true), lp(-2, -2, 0, 0, 14, 0, 8));
-        LinearLayout tools1 = row();
-        TextView save = button("Save", false);
-        TextView share = button("Share", false);
-        TextView export = button("Make WAV", false);
-        tools1.addView(save, lp(0, -2, 1, 0, 0, 6, 0));
-        tools1.addView(share, lp(0, -2, 1, 0, 0, 6, 0));
-        tools1.addView(export, lp(0, -2, 1.2f, 0, 0, 0, 0));
-        root.addView(tools1, lp(-1, -2, 0, 0, 0, 0, 8));
-        LinearLayout tools2 = row();
-        TextView mine = button("My songs", false);
-        TextView load = button("Enter a code", false);
-        TextView midi = button("Make MIDI", false);
-        tools2.addView(mine, lp(0, -2, 1, 0, 0, 6, 0));
-        tools2.addView(load, lp(0, -2, 1, 0, 0, 6, 0));
-        tools2.addView(midi, lp(0, -2, 1, 0, 0, 0, 0));
-        root.addView(tools2, lp(-1, -2, 0, 0, 0, 0, 8));
-        TextView soundBtn = button("Sound stage: width, space, tone", false);
-        root.addView(soundBtn, lp(-1, -2, 0, 0, 0, 0, 8));
-        soundBtn.setOnClickListener(v -> showSoundStage());
-
-        // actions
         btnPlay.setOnClickListener(v -> { askNotificationPermission(); PlayerService.cmd(this, PlayerService.A_TOGGLE); });
         newSong.setOnClickListener(v -> { askNotificationPermission(); PlayerService.cmd(this, PlayerService.A_NEXT); });
         prev.setOnClickListener(v -> stepStyle(-1));
         next.setOnClickListener(v -> stepStyle(1));
-        chipAuto.setOnClickListener(v -> PlayerService.cmdAuto(this, !autoOn()));
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                if (!fromUser) return;
-                Native.nSetVolume(0, p);
-                prefs.edit().putInt("vol", p).apply();
-                tvVol.setText(p * 100 / 255 + " %");
+        keyAuto.setOnClickListener(v -> PlayerService.cmdAuto(this, true));
+        keyLock.setOnClickListener(v -> PlayerService.cmdAuto(this, false));
+    }
+
+    private void buildStyleGrid(LinearLayout col) {
+        TextView lab = label("STYLE", 10, 0xFFB9A774, true);
+        lab.setLetterSpacing(0.18f);
+        col.addView(lab, lp(-2, -2, 0, 2, 0, 0, 4));
+        gridBox = new LinearLayout(this);
+        gridBox.setOrientation(LinearLayout.VERTICAL);
+        col.addView(gridBox, lp(-1, 0, 1.45f, 0, 0, 0, 10));
+        gridRetro = isRetroMode();
+        fillGrid();
+    }
+
+    private void fillGrid() {
+        gridBox.removeAllViews();
+        int[] ids;
+        if (gridRetro) ids = Native.RETRO_IDS;
+        else { ids = new int[Native.STUDIO_COUNT]; for (int i = 0; i < ids.length; i++) ids[i] = i; }
+        for (int i = 0; i < styleKeys.length; i++) styleKeys[i] = null;
+        int rows = (ids.length + 3) / 4;
+        for (int rIdx = 0; rIdx < rows; rIdx++) {
+            LinearLayout line = hbox();
+            for (int c = 0; c < 4; c++) {
+                int n = rIdx * 4 + c;
+                if (n >= ids.length) break;
+                final int id = ids[n];
+                TextView k = key(Native.nStyleName(id), Skin.Kind.WOOD, 11, 9);
+                k.setSingleLine(false);
+                k.setMaxLines(2);
+                k.setAutoSizeTextTypeUniformWithConfiguration(6, 12, 1, TypedValue.COMPLEX_UNIT_SP);
+                k.setOnClickListener(v -> pickStyle(id | (gridRetro ? Native.RETRO : 0)));
+                styleKeys[id] = k;
+                line.addView(k, lp(0, -1, 1, c == 0 ? 0 : 2.5f, 0, c == 3 ? 0 : 2.5f, 0));
             }
-            @Override public void onStartTrackingTouch(SeekBar s) { }
-            @Override public void onStopTrackingTouch(SeekBar s) { }
-        });
+            gridBox.addView(line, lp(-1, 0, 1, 0, rIdx == 0 ? 0 : 2.5f, 0, rIdx == rows - 1 ? 0 : 2.5f));
+        }
+    }
+
+    private void buildTools(LinearLayout col) {
+        LinearLayout well = new LinearLayout(this);
+        well.setOrientation(LinearLayout.VERTICAL);
+        well.setBackground(Skin.well(px(14)));
+        well.setPadding(px(9), px(7), px(9), px(9));
+        TextView lab = label("TOOLS", 9, 0xFFB9A774, true);
+        lab.setLetterSpacing(0.22f);
+        well.addView(lab, lp(-2, -2, 0, 2, 0, 0, 5));
+
+        LinearLayout r1 = hbox();
+        TextView save = key("SAVE", Skin.Kind.STEEL, 11, 8);
+        TextView share = key("SHARE", Skin.Kind.STEEL, 11, 8);
+        TextView code = key("CODE", Skin.Kind.STEEL, 11, 8);
+        TextView mine = key("SONGS", Skin.Kind.STEEL, 11, 8);
+        addEven(r1, save, share, code, mine);
+        well.addView(r1, row(30, 0, 0, 0, 5));
+        LinearLayout r2 = hbox();
+        TextView wav = key("WAV", Skin.Kind.STEEL, 11, 8);
+        TextView midi = key("MIDI", Skin.Kind.STEEL, 11, 8);
+        TextView sound = key("SOUND STAGE", Skin.Kind.BRASS, 11, 8);
+        r2.addView(wav, lp(0, -1, 1, 0, 0, 5, 0));
+        r2.addView(midi, lp(0, -1, 1, 0, 0, 5, 0));
+        r2.addView(sound, lp(0, -1, 2.15f, 0, 0, 0, 0));
+        well.addView(r2, row(30, 0, 0, 0, 0));
+        col.addView(well, lp(-1, -2, 0, 0, 0, 0, 6));
+
+        TextView credit = label("Piano: Salamander Grand Piano V3, Alexander Holm (CC BY 3.0). Basses: Karoryfer (CC0). Sounds: GeneralUser GS.", 7.5f, 0xFF8A8F96, false);
+        credit.setGravity(Gravity.CENTER);
+        col.addView(credit, lp(-1, -2, 0, 0, 0, 0, 0));
+
         save.setOnClickListener(v -> saveSong());
         share.setOnClickListener(v -> shareSong());
-        export.setOnClickListener(v -> askExportLength());
+        code.setOnClickListener(v -> askCode());
         mine.setOnClickListener(v -> showSaved());
-        load.setOnClickListener(v -> askCode());
+        wav.setOnClickListener(v -> askExportLength());
         midi.setOnClickListener(v -> exportMidi());
+        sound.setOnClickListener(v -> showSoundStage());
+    }
 
-        setContentView(scroll);
-        handleIntent(getIntent());
+    private void addEven(LinearLayout r, TextView... ks) {
+        for (int i = 0; i < ks.length; i++) r.addView(ks[i], lp(0, -1, 1, 0, 0, i == ks.length - 1 ? 0 : 5, 0));
     }
 
     @Override
@@ -247,66 +390,89 @@ public class MainActivity extends Activity {
         }
     };
 
-    // ---------------------------------------------------------------- style picking
-    private void addStyleGroup(LinearLayout root, String title, int from, int to, boolean studio) {
-        root.addView(label(title, 11, MUTED, true), lp(-2, -2, 0, 0, studio ? 0 : 16, 0, 8));
-        LinearLayout line = null;
-        int col = 0;
-        for (int i = from; i < to; i++, col++) {
-            if (col % 3 == 0) {
-                line = row();
-                root.addView(line, lp(-1, -2, 0, 0, 0, 0, 6));
-            }
-            TextView c = label(Native.nStyleName(i), 13, TEXT, true);
-            c.setGravity(Gravity.CENTER);
-            c.setPadding(dp(4), dp(12), dp(4), dp(12));
-            c.setSingleLine(true);
-            c.setClickable(true);
-            final int idx = i;
-            c.setOnClickListener(v -> pickStyle(idx));
-            line.addView(c, lp(0, -2, 1, col % 3 == 0 ? 0 : 3, 0, col % 3 == 2 ? 0 : 3, 0));
-            chips[i] = c;
+    // ---------------------------------------------------------------- display looks
+    private void applyLook() {
+        Skin.Look l = Skin.LOOKS[look];
+        glassBox.setBackground(Skin.glass(l, px(10)));
+        Typeface big = Skin.font(this, l.font, l.weight, Typeface.MONOSPACE);
+        Typeface small = Skin.font(this, l.font, l.weight > 0 ? Math.min(l.weight, 600) : 0, Typeface.MONOSPACE);
+        TextView[] all = {tvMode, tvStyle, tvKey, tvCode, tvElapsed, tvTotal};
+        for (TextView t : all) { t.setTextColor(l.ink); t.setTypeface(t == tvStyle ? big : small); }
+        float size = l.crt ? 1.28f : (l.font.equals("orbitron.ttf") ? 0.82f : 1f);
+        tvStyle.setAutoSizeTextTypeUniformWithConfiguration(Math.round(12 * scale), Math.round(34 * scale * size), 1, TypedValue.COMPLEX_UNIT_SP);
+        tvKey.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14 * scale * (l.crt ? 1.25f : 1f));
+        tvCode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15 * scale * (l.crt ? 1.25f : 1f));
+        tvMode.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11 * scale * (l.crt ? 1.2f : 1f));
+        boolean glow = !l.lcdLight;
+        for (TextView t : all) {
+            if (glow) t.setShadowLayer(px(l.crt ? 6 : 8), 0, 0, l.ink); else t.setShadowLayer(0, 0, 0, 0);
         }
+        GradientDrawable box = new GradientDrawable();
+        box.setColor(0x00000000);
+        box.setStroke(px(1.2f), l.ink & 0x00FFFFFF | 0x99000000);
+        box.setCornerRadius(px(4));
+        tvCode.setBackground(box);
+        for (int i = 0; i < lookKeys.length; i++) {
+            Skin.Kind k = i == look ? Skin.Kind.BRASS : Skin.Kind.STEEL;
+            setKey(lookKeys[i], k, false, 7);
+        }
+        refresh();
     }
 
-    private boolean styleAvailable(int style) { return style < Native.CHIP_STYLES || Native.nFontReady(); }
-
+    // ---------------------------------------------------------------- style and mode picking
     private int pendingStyle = -1;
     private long pendingUntil = 0;
 
-    private void showPending(int style) {   // light the chip the moment it is touched, before the song change finishes
+    private boolean styleAvailable(int style) { return Native.isRetro(style) || Native.nFontReady(); }
+
+    private void showPending(int style) {   // light the key the moment it is touched, before the song change finishes
         pendingStyle = style; pendingUntil = android.os.SystemClock.uptimeMillis() + 6000;
         refresh();
     }
 
     private void pickStyle(int style) {
         if (!styleAvailable(style)) {
-            toast(FontStore.isMissing() ? "This build has no sound bank, so only the Chip styles work"
+            toast(FontStore.isMissing() ? "This build has no sound bank, so only Retro Synth works"
                                         : "The sound bank is still loading. Try again in a moment");
             return;
         }
         showPending(style);
+        askNotificationPermission();
         PlayerService.cmdStyle(this, style);
     }
 
+    private boolean isRetroMode() { return Native.isRetro(currentStyle()); }
+
+    private void setMode(boolean retro) {
+        int cur = currentStyle();
+        if (Native.isRetro(cur) == retro) return;
+        int next = Native.switchMode(cur, retro);
+        if (PlayerService.sStarted) pickStyle(next);
+        else { prefs.edit().putInt("style", next).apply(); refresh(); }
+    }
+
+    private int[] order(boolean retro) {
+        if (retro) { int[] o = new int[Native.RETRO_IDS.length]; for (int i = 0; i < o.length; i++) o[i] = Native.RETRO_IDS[i] | Native.RETRO; return o; }
+        int[] o = new int[Native.STUDIO_COUNT]; for (int i = 0; i < o.length; i++) o[i] = i; return o;
+    }
+
     private void stepStyle(int dir) {
-        int n = Native.nStyleCount();
-        int[] order = new int[n];
-        int k = 0;
-        for (int i = Native.CHIP_STYLES; i < n; i++) order[k++] = i;
-        for (int i = 0; i < Native.CHIP_STYLES; i++) order[k++] = i;
-        int cur = currentStyle(), pos = 0;
-        for (int i = 0; i < n; i++) if (order[i] == cur) pos = i;
-        for (int t = 0; t < n; t++) {
-            pos = (pos + dir + n) % n;
-            if (styleAvailable(order[pos])) { showPending(order[pos]); PlayerService.cmdStyle(this, order[pos]); return; }
+        int cur = pendingStyle >= 0 ? pendingStyle : currentStyle();
+        int[] o = order(Native.isRetro(cur));
+        int pos = 0;
+        for (int i = 0; i < o.length; i++) if (o[i] == cur) pos = i;
+        for (int t = 0; t < o.length; t++) {
+            pos = (pos + dir + o.length) % o.length;
+            if (styleAvailable(o[pos])) { pickStyle(o[pos]); return; }
         }
     }
 
     // ---------------------------------------------------------------- state
     private int currentStyle() {
         if (PlayerService.sStarted) return Native.nInfo(0)[0];
-        return prefs.getInt("style", 0);
+        int s = prefs.getInt("style", 0);
+        if ((s & 31) >= Native.STUDIO_COUNT) s = 0;
+        return s;
     }
 
     private boolean autoOn() {
@@ -314,29 +480,52 @@ public class MainActivity extends Activity {
         return prefs.getBoolean("auto", true);
     }
 
+    private static String clock(int s) { return String.format(Locale.US, "%d:%02d", Math.max(0, s) / 60, Math.max(0, s) % 60); }
+
     private void refresh() {
         boolean started = PlayerService.sStarted;
         int[] info = Native.nInfo(0);
-        int style = started ? info[0] : prefs.getInt("style", 0);
+        int style = started ? info[0] : currentStyle();
         if (pendingStyle >= 0) {
             if ((started && info[0] == pendingStyle) || android.os.SystemClock.uptimeMillis() > pendingUntil) pendingStyle = -1;
             else style = pendingStyle;
         }
-        boolean auto = started ? info[4] == 1 : prefs.getBoolean("auto", true);
-        tvStyle.setText(Native.nStyleName(style));
-        tvKey.setText(started ? "Key of " + SongCode.keyName(info[2]) + "   \u00b7   " + info[3] + " bpm" : "Press play to start");
-        tvCode.setText(started ? SongCode.encode(info[0], info[1]) : "\u2014");
-        tvMode.setText(auto ? "AUTO: it moves to a new style every few minutes" : "LOCKED: it stays in this style");
-        btnPlay.setText(PlayerService.sPlaying ? "Pause" : "Play");
-        tvVol.setText(seek.getProgress() * 100 / 255 + " %");
-        for (int i = 0; i < chips.length; i++) {
-            boolean sel = i == style;
-            chips[i].setBackground(round(sel ? (auto ? TEAL : AMBER) : CARD, sel ? 0 : EDGE, 12));
-            chips[i].setTextColor(sel ? DARK : (i >= Native.CHIP_STYLES && !Native.nFontReady() ? MUTED : TEXT));
+        boolean auto = autoOn();
+        boolean retro = Native.isRetro(style);
+        Skin.Look l = Skin.LOOKS[look];
+
+        if (retro != gridRetro) { gridRetro = retro; fillGrid(); }
+        setKey(segStudio, retro ? Skin.Kind.WOOD : Skin.Kind.BRASS, !retro, 9);
+        setKey(segRetro, retro ? Skin.Kind.BRASS : Skin.Kind.WOOD, retro, 9);
+
+        String name = Native.nStyleName(style);
+        tvMode.setText((retro ? "RETRO SYNTH" : "STUDIO") + "  \u00b7  " + (auto ? "AUTO" : "LOCKED"));
+        tvStyle.setText(l.crt ? "> " + name.toUpperCase(Locale.US) + "_" : (l.lcdLight || l.font.equals("sharetech.ttf") ? name.toUpperCase(Locale.US) : name));
+        String code = started ? SongCode.encode(info[0], info[1]) : "----  ----";
+        tvKey.setText(started ? "KEY " + SongCode.keyName(info[2]).toUpperCase(Locale.US) + (info[9] == 1 ? " MINOR" : " MAJOR") + "   \u00b7   " + info[3] + " BPM" : "PRESS PLAY");
+        tvCode.setText(l.crt ? "[" + code + "]" : code);
+        int total = info[8], elapsed = Math.min(info[6], total);
+        led.set(started && total > 0 ? (float) elapsed / total : 0f, l.ink, l.dim, !l.lcdLight);
+        tvElapsed.setText(started ? clock(elapsed) : "0:00");
+        tvTotal.setText(started ? clock(total) : "0:00");
+
+        btnPlay.setText(PlayerService.sPlaying ? "PAUSE" : "PLAY");
+        setKey(keyAuto, auto ? Skin.Kind.BRASS : Skin.Kind.WOOD, false, 11);
+        setKey(keyLock, auto ? Skin.Kind.WOOD : Skin.Kind.BRASS, false, 11);
+        for (int i = 0; i < styleKeys.length; i++) {
+            TextView k = styleKeys[i];
+            if (k == null) continue;
+            boolean sel = (i | (retro ? Native.RETRO : 0)) == style;
+            setKey(k, sel ? Skin.Kind.BRASS : Skin.Kind.WOOD, false, 9);
+            if (sel) {
+                SpannableString s = new SpannableString("\u25CF " + Native.nStyleName(i));
+                s.setSpan(new ForegroundColorSpan(Skin.LED), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                k.setText(s);
+            } else {
+                k.setText(Native.nStyleName(i));
+                k.setTextColor(!retro && !Native.nFontReady() ? 0xFF9A8460 : Skin.keyText(Skin.Kind.WOOD, false));
+            }
         }
-        chipAuto.setBackground(round(auto ? TEAL : CARD, auto ? 0 : EDGE, 12));
-        chipAuto.setTextColor(auto ? DARK : TEXT);
-        chipAuto.setText(auto ? "Auto: on" : "Auto: off");
     }
 
     private void showSoundStage() {
@@ -346,7 +535,7 @@ public class MainActivity extends Activity {
         addStageSlider(box, "Width", "st_w", 200, 100, "Narrow = mono, 100 = normal, high = wide separation");
         addStageSlider(box, "Space", "st_s", 200, 100, "How much room and echo surrounds the music");
         addStageSlider(box, "Tone", "st_t", 12, 6, "Darker to brighter (the middle is neutral)");
-        TextView note = label("Width works on every style. Space and Tone work on the Studio styles.", 12, MUTED, false);
+        TextView note = label("Width, Space and Tone work in both Studio and Retro Synth.", 12, MUTED, false);
         box.addView(note, lp(-2, -2, 0, 0, 6, 0, 0));
         new AlertDialog.Builder(this, DIALOG).setTitle("Sound stage").setView(box)
                 .setPositiveButton("Done", null)
@@ -390,15 +579,15 @@ public class MainActivity extends Activity {
     private void handleIntent(Intent intent) {
         if (intent == null || intent.getData() == null) return;
         Uri d = intent.getData();
-        if (!"chiptunebox".equals(d.getScheme())) return;
-        int[] r = SongCode.decode(d.toString(), Native.nStyleCount());
+        if (!"chiptunebox".equals(d.getScheme()) && !"sonorine".equals(d.getScheme())) return;
+        int[] r = SongCode.decode(d.toString(), Native.STUDIO_COUNT);
         if (r == null) { toast("That song code is not valid"); return; }
         PlayerService.cmdRecipe(this, r[0], r[1]);
     }
 
     // ---------------------------------------------------------------- saving and sharing songs
     private String songName(int style, int key, int bpm) {
-        return Native.nStyleName(style) + " in " + SongCode.keyName(key) + ", " + bpm + " bpm";
+        return Native.nStyleName(style) + (Native.isRetro(style) ? " (Retro Synth)" : "") + " in " + SongCode.keyName(key) + ", " + bpm + " bpm";
     }
 
     private List<String[]> savedList() {
@@ -432,7 +621,7 @@ public class MainActivity extends Activity {
         if (!PlayerService.sStarted) { toast("Start a song first"); return; }
         int[] info = Native.nInfo(0);
         String code = SongCode.encode(info[0], info[1]);
-        String text = "Chiptune Box: " + songName(info[0], info[2], info[3]) + "\nSong code: " + code
+        String text = "Sonorine: " + songName(info[0], info[2], info[3]) + "\nSong code: " + code
                 + "\nchiptunebox://song/" + code.replace("-", "");
         Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
         startActivity(Intent.createChooser(send, "Share this song"));
@@ -446,7 +635,7 @@ public class MainActivity extends Activity {
         AlertDialog dlg = new AlertDialog.Builder(this, DIALOG)
                 .setTitle("My songs  (hold one to delete it)")
                 .setItems(names, (d, which) -> {
-                    int[] r = SongCode.decode(list.get(which)[0], Native.nStyleCount());
+                    int[] r = SongCode.decode(list.get(which)[0], Native.STUDIO_COUNT);
                     if (r != null) { askNotificationPermission(); PlayerService.cmdRecipe(this, r[0], r[1]); }
                 })
                 .setNegativeButton("Close", null)
@@ -478,7 +667,7 @@ public class MainActivity extends Activity {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             ClipData cd = cm.getPrimaryClip();
             if (cd != null && cd.getItemCount() > 0 && cd.getItemAt(0).getText() != null) {
-                int[] r = SongCode.decode(cd.getItemAt(0).getText().toString(), Native.nStyleCount());
+                int[] r = SongCode.decode(cd.getItemAt(0).getText().toString(), Native.STUDIO_COUNT);
                 if (r != null) in.setText(SongCode.encode(r[0], r[1]));
             }
         } catch (RuntimeException ignored) { }
@@ -486,7 +675,7 @@ public class MainActivity extends Activity {
                 .setMessage("Type or paste a code, or a whole shared message.")
                 .setView(in)
                 .setPositiveButton("Play", (d, w) -> {
-                    int[] r = SongCode.decode(in.getText().toString(), Native.nStyleCount());
+                    int[] r = SongCode.decode(in.getText().toString(), Native.STUDIO_COUNT);
                     if (r == null) toast("That is not a valid song code");
                     else { askNotificationPermission(); PlayerService.cmdRecipe(this, r[0], r[1]); }
                 })
@@ -498,10 +687,8 @@ public class MainActivity extends Activity {
         if (!PlayerService.sStarted) { toast("Start a song first"); return; }
         if (exporting) { toast("Already making a file"); return; }
         final int[] cur = Native.nInfo(0);
-        final boolean studio = cur[0] >= Native.CHIP_STYLES;
-        final String[] names = studio ? new String[] {"The whole song", "1 minute", "2 minutes", "3 minutes", "5 minutes"}
-                                      : new String[] {"1 minute", "2 minutes", "3 minutes", "5 minutes"};
-        final int[] secs = studio ? new int[] {0, 60, 120, 180, 300} : new int[] {60, 120, 180, 300};
+        final String[] names = {"The whole song", "1 minute", "2 minutes", "3 minutes", "5 minutes"};
+        final int[] secs = {0, 60, 120, 180, 300};
         new AlertDialog.Builder(this, DIALOG).setTitle("Make a WAV file of this song")
                 .setItems(names, (d, which) -> {
                     int len = secs[which];
@@ -514,7 +701,6 @@ public class MainActivity extends Activity {
     private void exportMidi() {
         if (!PlayerService.sStarted) { toast("Start a song first"); return; }
         final int[] info = Native.nInfo(0);
-        if (info[0] < Native.CHIP_STYLES) { toast("MIDI files are for the Studio styles"); return; }
         try {
             byte[] data = Native.nMidi(info[0], info[1]);
             if (data == null) { toast("Could not make the MIDI file"); return; }
@@ -522,7 +708,7 @@ public class MainActivity extends Activity {
             ContentValues cv = new ContentValues();
             cv.put(MediaStore.Audio.Media.DISPLAY_NAME, name);
             cv.put(MediaStore.Audio.Media.MIME_TYPE, "audio/midi");
-            cv.put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/ChiptuneBox");
+            cv.put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/Sonorine");
             ContentResolver cr = getContentResolver();
             Uri uri = cr.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cv);
             if (uri == null) throw new IOException("the phone would not create the file");
@@ -531,7 +717,7 @@ public class MainActivity extends Activity {
                 os.write(data);
             }
             new AlertDialog.Builder(this, DIALOG).setTitle("Saved")
-                    .setMessage("The MIDI file is in your Music folder, under ChiptuneBox. Open it in any music app to change the instruments or edit the notes.")
+                    .setMessage("The MIDI file is in your Music folder, under Sonorine. Open it in any music app to change the instruments or edit the notes.")
                     .setPositiveButton("Share it", (d, w) -> {
                         Intent send = new Intent(Intent.ACTION_SEND).setType("audio/midi")
                                 .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -576,7 +762,7 @@ public class MainActivity extends Activity {
         ContentValues cv = new ContentValues();
         cv.put(MediaStore.Audio.Media.DISPLAY_NAME, name);
         cv.put(MediaStore.Audio.Media.MIME_TYPE, "audio/x-wav");
-        cv.put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/ChiptuneBox");
+        cv.put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/Sonorine");
         cv.put(MediaStore.Audio.Media.IS_PENDING, 1);
         ContentResolver cr = getContentResolver();
         Uri uri = cr.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cv);
@@ -622,7 +808,7 @@ public class MainActivity extends Activity {
 
     private void offerShare(final Uri uri) {
         new AlertDialog.Builder(this, DIALOG).setTitle("Saved")
-                .setMessage("The file is in your Music folder, under ChiptuneBox.")
+                .setMessage("The file is in your Music folder, under Sonorine.")
                 .setPositiveButton("Share it", (d, w) -> {
                     Intent send = new Intent(Intent.ACTION_SEND).setType("audio/x-wav")
                             .putExtra(Intent.EXTRA_STREAM, uri)

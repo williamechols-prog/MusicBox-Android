@@ -13,6 +13,7 @@ int main(int argc, char **argv) {
   if (argc < 5) { printf("usage: studio_test style seed seconds out.wav [vol]\n"); return 1; }
   int style = atoi(argv[1]); uint32_t seed = (uint32_t)atoll(argv[2]); int secs = atoi(argv[3]); int vol = argc > 5 ? atoi(argv[5]) : 128;
   if (!st_load_font("/home/claude/assets/GeneralUser-GS.sf2")) { puts("font load failed"); return 2; }
+  if (getenv("PREMIUM")) printf("premium %d\n", (int)st_load_premium(getenv("PREMIUM")));
   st_init(0); st_set_volume(0, vol);
   if (getenv("STAGE")) { int w = 100, sp = 100, tn = 0; sscanf(getenv("STAGE"), "%d,%d,%d", &w, &sp, &tn); st_set_stage(0, w, sp, tn); }
   int full = st_song_seconds(style, seed);
@@ -27,6 +28,6 @@ int main(int argc, char **argv) {
     for (int i = 0; i < n * 2; i++) { int v = abs(b[i]); if (v > peak) peak = v; if (v >= 32000) clip++; e += (double)b[i] * b[i]; cnt++; }
   }
   fclose(f);
-  int32_t info[8]; st_info(0, info);
+  int32_t info[10]; st_info(0, info);
   printf("%s seed=%u key=%d bpm=%d songlen=%ds rms=%.0f peak=%d clip=%d\n", st_style_name(style), seed, info[2], info[3], full, sqrt(e / cnt), peak, clip);
 }

@@ -181,10 +181,12 @@ public class PlayerService extends Service {
         Native.applyStage(prefs, 0);
         boolean auto = prefs.getBoolean("auto", true);
         boolean studioOk = FontStore.ensure(getApplicationContext());
-        int style = prefs.getInt("style", studioOk ? Native.CHIP_STYLES + rnd.nextInt(Native.nStyleCount() - Native.CHIP_STYLES) : rnd.nextInt(Native.CHIP_STYLES));
-        if (style < 0 || style >= Native.nStyleCount()) style = 0;
-        if (style >= Native.CHIP_STYLES && !studioOk) style = rnd.nextInt(Native.CHIP_STYLES);
-        Native.nStart(0, style, rnd.nextInt() | 1, auto);
+        Native.migrate(prefs);
+        int style = prefs.getInt("style", studioOk ? rnd.nextInt(Native.STUDIO_COUNT) : (Native.RETRO | Native.RETRO_IDS[rnd.nextInt(Native.RETRO_IDS.length)]));
+        if ((style & 31) >= Native.STUDIO_COUNT) style = 0;
+        if (Native.isRetro(style) && !Native.retroHas(style & 31)) style = Native.switchMode(style, true);
+        if (!studioOk) style = Native.switchMode(style, true);
+        Native.nStart(0, style, Native.randomSeed(rnd), auto);
         sStarted = true;
         running = true;
         thread = new Thread(this::audioLoop, "chiptune-audio");
@@ -219,7 +221,7 @@ public class PlayerService extends Service {
     private void newSong() {
         ensureEngine();
         int[] info = Native.nInfo(0);
-        Native.nRequest(0, info[0], rnd.nextInt() | 1);
+        Native.nRequest(0, info[0], Native.randomSeed(rnd));
         if (!wantPlay) playNow();
     }
 
@@ -227,7 +229,7 @@ public class PlayerService extends Service {
         ensureEngine();
         Native.nSetAuto(0, false);
         prefs.edit().putBoolean("auto", false).putInt("style", style).apply();
-        Native.nRequest(0, style, rnd.nextInt() | 1);
+        Native.nRequest(0, style, Native.randomSeed(rnd));
         if (!wantPlay) playNow();
     }
 
@@ -356,11 +358,11 @@ public class PlayerService extends Service {
     }
 
     private Notification buildNotification() {
-        String title = "Chiptune Box";
+        String title = "Sonorine";
         String text = "Ready";
         if (sStarted) {
             int[] info = Native.nInfo(0);
-            title = Native.nStyleName(info[0]) + " in " + SongCode.keyName(info[2]);
+            title = Native.nStyleName(info[0]) + (Native.isRetro(info[0]) ? " (Retro)" : "") + " in " + SongCode.keyName(info[2]);
             text = info[3] + " bpm" + (info[4] == 1 ? "  \u00b7  auto" : "") + "  \u00b7  " + SongCode.encode(info[0], info[1]);
             shownStyle = info[0];
             shownSeed = info[1];
@@ -387,7 +389,7 @@ public class PlayerService extends Service {
 
         session.setMetadata(new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Chiptune Box")
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Sonorine")
                 .build());
         session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
