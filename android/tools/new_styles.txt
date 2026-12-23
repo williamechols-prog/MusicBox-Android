@@ -1,0 +1,48 @@
+    case 12:  // --------------------------------------------- BOSSA NOVA
+      // nylon guitar comping the bossa clave over 7th chords, root-fifth bass, brushes and a shaker, a soft flute-like line
+      cur.kit = 2; cur.noFill = 1; cur.secBars = 8; cur.form = 2; cur.human = 3; cur.name = "Bossa Nova"; cur.bassSub = 30; cur.chorus = 70; cur.revSend = 70; cur.revFb = 210; cur.revWet = 140;
+      cur.layersCore = L_BASS | L_PAD; cur.gain = 163; cur.bpmLo = 116; cur.bpmHi = 134; cur.swing = 14;
+      cur.mel = SC_MAJ; cur.melLen = 7; cur.chd = SC_MAJ; cur.snapN = 5;
+      setProg(0, 1, 4, 0, 5); setProg(1, 0, 5, 1, 4); setProg(2, 0, 3, 1, 4);
+      cur.layersAvail = L_DRUMS | L_PAD | L_BASS | L_LEAD;
+      cur.leadWave = W_SINE; cur.leadVol = 58; cur.leadAtk = 20; cur.leadDec = 700; cur.leadSus = 120; cur.leadRel = 200;
+      cur.leadOct = 1; cur.leadRest = 44; cur.leadHold = 3; cur.leadGrid = 2; cur.leadVib = 8; cur.leadUni = 9;
+      cur.bassMode = 2; cur.bassWave = W_TRI; cur.bassVol = 100; cur.bassPat = pat("x.....x.x.....x."); cur.bassDec = 360; cur.bassSus = 0; cur.bassRel = 90;
+      cur.padWave = W_KS; cur.padDuty = 253; cur.padVol = 40; cur.padAtk = 1; cur.padDec = 520; cur.padSus = 90; cur.padRel = 80;
+      cur.padVoicing = 1; cur.strumMs = 9; cur.compPat = pat("x..x..x...x..x..");
+      ksBright = 110; ksPick = 22; ksBody = 70;
+      cur.kickPat = pat("x..x..x.x..x..x."); cur.snarePat = pat("..x..x..x...x..."); cur.hatPat = pat("x.x.x.x.x.x.x.x."); cur.hatDec = 40; cur.drumVol = 22;
+      cur.delayMs = 190; cur.delayFb = 40; cur.delaySend = 26;
+      break;
+    case 13:  // --------------------------------------------- BLUES
+      // a shuffle: dominant 7ths, a walking bass, piano stabs, a guitar-ish line bending up into its notes
+      cur.kit = 1; cur.noFill = 0; cur.secBars = 8; cur.form = 2; cur.human = 4; cur.name = "Blues"; cur.bassSub = 40; cur.chorus = 60; cur.revSend = 60; cur.revFb = 205; cur.revWet = 130;
+      setFlt(V_LEAD, 105, 105);
+      cur.layersCore = L_BASS | L_LEAD; cur.gain = 162; cur.bpmLo = 84; cur.bpmHi = 108; cur.swing = 85;
+      cur.mel = SC_PMIN; cur.melLen = 5; cur.chd = SC_MIX; cur.snapN = 4;
+      setProg(0, 0, 0, 3, 4); setProg(1, 0, 3, 0, 4); setProg(2, 0, 3, 4, 3);
+      cur.layersAvail = L_DRUMS | L_PAD | L_BASS | L_LEAD;
+      cur.leadWave = W_SAW; cur.leadVol = 46; cur.leadAtk = 5; cur.leadDec = 450; cur.leadSus = 120; cur.leadRel = 170;
+      cur.leadOct = 1; cur.leadRest = 40; cur.leadHold = 3; cur.leadGrid = 2; cur.leadVib = 7; cur.leadBend = 1; cur.leadUni = 9;
+      cur.bassMode = 1; cur.bassWave = W_TRI; cur.bassVol = 105; cur.bassDec = 380; cur.bassSus = 60; cur.bassRel = 80;
+      cur.padWave = W_FM; cur.padDuty = 22000; cur.padVol = 26; cur.padAtk = 2; cur.padDec = 600; cur.padSus = 0; cur.padRel = 120; cur.padSeventh = 1;
+      cur.strumMs = 8; cur.compPat = pat("x.....x.x.....x.");
+      cur.kickPat = pat("x.......x......."); cur.snarePat = pat("....x.......x..."); cur.hatPat = pat("x.x.x.x.x.x.x.x."); cur.hatDec = 70; cur.drumVol = 34;
+      cur.delayMs = 120; cur.delayFb = 40; cur.delaySend = 28;
+      break;
+    case 14:  // --------------------------------------------- REGGAE
+      // the one drop: kick and rim only on beat 3, short chord skanks on the off-beats, a round walking-ish bass, dub echo
+      cur.kit = 2; cur.noFill = 1; cur.secBars = 8; cur.form = 1; cur.human = 3; cur.name = "Reggae"; cur.bassSub = 110; cur.chorus = 50; cur.revSend = 100; cur.revFb = 225; cur.revWet = 170;
+      cur.layersCore = L_BASS | L_PAD; cur.gain = 117; cur.bpmLo = 68; cur.bpmHi = 82; cur.swing = 30;
+      cur.mel = SC_PMAJ; cur.melLen = 5; cur.chd = SC_MAJ; cur.snapN = 3;
+      setProg(0, 0, 3, 0, 4); setProg(1, 0, 4, 5, 3); setProg(2, 0, 5, 3, 4);
+      cur.layersAvail = L_DRUMS | L_PAD | L_BASS | L_LEAD;
+      cur.leadWave = W_PULSE; cur.leadDuty = 0x3000; cur.leadVol = 36; cur.leadAtk = 12; cur.leadDec = 500; cur.leadSus = 110; cur.leadRel = 160;
+      cur.leadOct = 1; cur.leadRest = 62; cur.leadHold = 3; cur.leadGrid = 2; cur.leadVib = 8;
+      setFlt(V_LEAD, 110, 90);
+      cur.bassWave = W_SINE; cur.bassVol = 120; cur.bassPat = pat("x.....x.x.x.x..."); cur.bassDec = 420; cur.bassSus = 90; cur.bassRel = 110; cur.bassVar = 25;
+      cur.padWave = W_FM; cur.padDuty = 18000; cur.padVol = 28; cur.padAtk = 1; cur.padDec = 150; cur.padSus = 0; cur.padRel = 60; cur.strumMs = 5;
+      cur.compPat = pat("..x...x...x...x.");
+      cur.kickPat = pat("........x......."); cur.snarePat = pat("........x......."); cur.hatPat = pat("x.x.x.x.x.x.x.x."); cur.hatDec = 45; cur.drumVol = 28;
+      cur.delaySteps = 3; cur.delayFb = 115; cur.delaySend = 70;
+      break;

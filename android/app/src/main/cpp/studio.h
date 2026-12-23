@@ -1,0 +1,17 @@
+#pragma once
+#include <stdint.h>
+// "Studio" engine: a note composer driving a SoundFont (sampled) synthesizer with a mastering chain.
+// Fixed 44100 Hz stereo 16-bit interleaved output, like the chip engine.
+bool st_load_font(const char *path);           // once per process; false if the file can't be read
+bool st_font_loaded();
+void st_init(int inst);
+void st_start(int inst, int style, uint32_t seed, bool autoOn);
+void st_request(int inst, int style, uint32_t seed);
+void st_set_auto(int inst, bool on);
+void st_set_volume(int inst, int v);
+void st_render(int inst, int16_t *out, int frames);
+void st_info(int inst, int32_t *out8);         // style(local), seed, key, bpm, auto, layers, volume, changing
+const char *st_style_name(int i);
+int st_style_count();
+int st_midi(int style, uint32_t seed, uint8_t *out, int cap);  // Standard MIDI File of a song; bytes written, or -1
+int st_song_seconds(int style, uint32_t seed);                  // length of the song incl. reverb tail
