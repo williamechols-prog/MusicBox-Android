@@ -36,7 +36,7 @@ static const Lane PB2[] = {{KICK, "x.......x.......", 66}, {RIMS, "....x.......x
 static const Lane CM1[] = {{KICK, "x...............", 40}, {SHAK, "x.x.x.x.x.x.x.x.", 26}, {0, 0, 0}};
 static const Lane CM2[] = {{KICK, "x.......x.......", 54}, {TOML, "............x...", 40}, {SHAK, "x.x.x.x.x.x.x.x.", 30}, {0, 0, 0}};
 static const Lane FK1[] = {{KICK, "x.......x.......", 66}, {SHAK, "x.x.x.x.x.x.x.x.", 38}, {RIMS, "....x.......x...", 50}, {0, 0, 0}};
-static const Lane FK2[] = {{KICK, "x.......x.x.....", 72}, {SNAR, "....x.......x...", 62}, {SHAK, "x.x.x.x.x.x.x.x.", 44}, {TAMB, "....x.......x...", 50}, {0, 0, 0}};
+static const Lane FK2[] = {{KICK, "x...x...x...x...", 78}, {SNAR, "....x.......x...", 74}, {SNAR, "..............g.", 34}, {SHAK, "x.x.x.x.x.x.x.x.", 44}, {TAMB, "....x.......x...", 54}, {0, 0, 0}};
 static const Lane RG1[] = {{KICK, "........x.......", 84}, {RIMS, "........x.......", 74}, {CHH, "x.x.x.x.x.x.x.x.", 40}, {SHAK, "..x...x...x...x.", 26}, {0, 0, 0}};
 static const Lane RG2[] = {{KICK, "x...x...x...x...", 80}, {RIMS, "........x.......", 78}, {CHH, "x.x.x.x.x.x.x.x.", 46}, {OHH, "..............x.", 40}, {SHAK, "..x...x...x...x.", 34}, {0, 0, 0}};
 static const Lane SW1[] = {{KICK, "x...x...x...x...", 90}, {CLAP, "....x.......x...", 80}, {CHH, "x.x.x.x.x.x.x.x.", 52}, {0, 0, 0}};
@@ -132,11 +132,11 @@ static const StyleDef STYLES[] = {
    26, 64, 90, 96, 48, 70, 28, 55, 8, 0, 60, 0, 60, 50, 0, 0, -1,
    {117, 35, 86, 167, 32, 66}, 3, 1, 1, "Iadd9", "i", 0, 2},
   // 7 FOLK: fiddle and harmonica over a strummed and picked steel guitar, upright bass on one and three, banjo rolls in the choruses
-  {"Folk", 92, 118, 16, 8, 0, 25,
-   {"I IV V I", "I V vi IV", "I IV I V", "I vi IV V", "I V IV I", "I IV vi V", 0, 0},
+  {"Folk", 100, 128, 16, 6, 0, 22,
+   {"I IV V I", "I V vi IV", "I IV I V", "I vi IV V", "I IV V IV", "I V IV I", "I IV vi V", 0},
    {"i bVII bVI bVII", "i iv v i", "i bIII bVII iv", "iv bVII bIII i", 0, 0, 0, 0},
    SC_PMAJ, SC_PMIN,
-   {110, 22, 73, -1, -1}, {25, 24, -1, -1, -1}, {P_UPRIGHT, 32, -1, -1, -1}, {21, -1, -1, -1, -1}, {105, -1, -1, -1, -1}, {8, -1, -1, -1, -1},
+   {110, 110, 40, 22, 73}, {25, 25, 24, -1, -1}, {P_UPRIGHT, 32, -1, -1, -1}, {21, -1, -1, -1, -1}, {105, -1, -1, -1, -1}, {8, -1, -1, -1, -1},
    X_ROLL, 0, {"r.......5.......", "r...5...r...5...", "r.......5...r.5.", 0, 0},
    {{"B...x.u.B...x.u.", CM_BOOM}, {"x..x.xx.x..x.xx.", CM_STRUM}, {"B.p.p.p.B.p.p.p.", CM_BOOM}, {0, 0}, {0, 0}},
    {FK1, FK2}, {A_C, A_D | A_B | A_C | A_M | A_P, A_D | A_B | A_C | A_M | A_X | A_P},
@@ -307,15 +307,15 @@ static const StyleDef STYLES[] = {
    {"I V vi IV", "vi IV I V", "I iii IV V", "I bVII IV I", "I V vi iii", 0, 0, 0},
    {"i bVI bIII bVII", "i bVII bVI bVII", "i iv bVI V", "i bIII iv bVI", 0, 0, 0, 0},
    SC_PMAJ, SC_PMIN,
-   {29, 30, -1, -1, -1}, {P_PIANO, P_PIANO, 4, -1, -1}, {33, P_JBASS, -1, -1, -1}, {50, 89, 49, -1, -1}, {29, 30, -1, -1, -1}, {16, -1, -1, -1, -1},
+   {40, 40, 40, -1, -1}, {P_PIANO, P_PIANO, 4, -1, -1}, {33, P_JBASS, -1, -1, -1}, {50, 49, 48, -1, -1}, {41, 40, -1, -1, -1}, {16, -1, -1, -1, -1},
    X_THIRD, 0, {"r.......r.......", "r.......r.....5.", 0, 0, 0},
    {{"x.x.x.x.x.x.x.x.", CM_ARPUD}, {"x.......x.......", CM_BLOCK}, {0, 0}, {0, 0}, {0, 0}},
    {PW1, PW2}, {A_C | A_P, A_D | A_B | A_Y | A_M | A_P, A_D | A_B | A_C | A_M | A_P | A_X | A_Z},
    {"I4 A8 B8 A8 B8 C8 B8 O4", "I4 A8 B8 A8 B8 C8 B8 B8 O4", 0, 0},
    26, 64, 88, 97, 46, 70, 28, 48, 12, 6, 30, 0, 38, 24, 35, 0, 1,
-   {82, 52, 56, 92, 34, 52, 40, 40}, 22, 1, 1, "I", "i", 1, 0,
+   {82, 52, 56, 92, 34, 52, 40, 34}, 22, 1, 1, "I", "i", 1, 0,
    95, 14, 0, 0, 0,
-   {27, -1, -1, -1, -1}, {30, 29, -1, -1, -1}, 22},
+   {27, -1, -1, -1, -1}, {29, 27, -1, -1, -1}, 16},
 };
 
 const StyleDef *studio_styles(int *count) {

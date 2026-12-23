@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.5.0
+- **Wordless voice.** In some songs of Power Ballad, Cinematic, Chamber Strings and Celtic, a choir or "ooh" voice joins in. It sings along with the melody in the choruses and bridge, doubles the strings as a choir, or both. It turns up randomly, so many songs have none.
+- **Power Ballad lead is now a solo violin** (with a viola or second violin harmony, warmer strings and softer rhythm guitar) instead of the overdriven guitar, which sounded too electronic. The scoops and growing vibrato are kept.
+- **Folk leans 80s country:** faster (100 to 128 BPM), a driving kick and snare, a ghost-note snare fill, more country progressions, and the fiddle or violin leads more often.
+
 ## 4.4.0
 - **New Studio style: Power Ballad**, in the slot Arcade used to hold. Arcade is now Retro Synth only; Power Ballad has no Retro version.
   An 80s rock ballad: a slow half-time beat with a big snare, a clean guitar picking the chords under the verses, piano, a fingered bass, strings, an overdriven lead guitar that scoops up into long sustained notes and adds vibrato as it is held, a harmony guitar, and distorted power chords that come in for the choruses. The bridge is at full energy.

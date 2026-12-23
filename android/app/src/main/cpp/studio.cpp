@@ -129,7 +129,7 @@ struct Song {
   std::vector<Chord> ch[2];
   std::vector<int> tonicOf, secOf;
   std::vector<Nt> notes;
-  int prog[NR] = {0, 0, 0, 0, 0, 0, -1, -1};
+  int prog[NR] = {0, 0, 0, 0, 0, 0, -1, -1, -1};
   int kit = 0;
   float endSec = 0;
   uint32_t seed = 0;
@@ -158,7 +158,7 @@ struct Composer {
     return sg->barT[bar] + (g - bar * S) * sg->barLen[bar] / S;
   }
   float jit(int role) {
-    static const float sc[NR] = {0.35f, 0.5f, 0.7f, 0.8f, 0.2f, 0.6f, 0.7f, 0.6f};
+    static const float sc[NR] = {0.35f, 0.5f, 0.7f, 0.8f, 0.2f, 0.6f, 0.7f, 0.6f, 0.5f};
     return sd->humMs / 1000.0f * sc[role] * (rng.f() + rng.f() - 1.0f);
   }
   // Where each role sits against the beat, in ms (positive = behind), per style: the "pocket".
@@ -754,7 +754,7 @@ struct Composer {
     switch (role) {
       case R_CHORD: { static const bool hold[21] = {1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1}; if (!hold[feel < 0 ? 0 : (feel > 20 ? 20 : feel)]) return C_TIGHT;
         return fam == 1 ? C_PEDAL : (fam == 6 || fam == 4 || fam == 3) ? C_SUSTAIN : C_TIGHT; }
-      case R_PAD: case R_Y: case R_Z: return C_SUSTAIN;
+      case R_PAD: case R_Y: case R_Z: case R_V: return C_SUSTAIN;
       case R_BASS: return feel == 11 ? C_TIGHT : C_LEGATO;               // funk bass stays choppy
       case R_X: if (sd->xMode == X_STAB || sd->xMode == X_ROLL) return C_TIGHT; return (fam == 5) ? C_TIGHT : C_LEGATO;
       case R_MEL: if (feel == 11) return C_TIGHT; return (fam == 5) ? C_TIGHT : C_LEGATO;   // funk lines stay staccato
@@ -802,6 +802,34 @@ struct Composer {
     }
   }
 
+  // A wordless voice that turns up in some songs of a few styles: it either sings the melody ("vocalise"), or doubles the string pad as a choir, or both.
+  // It is decided last, from the finished notes, so it never changes anything else in the song.
+  void voxLayer(int style) {
+    static const int CHANCE[21] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    int chance = style == 4 ? 45 : style == 5 ? 50 : style == 9 ? 40 : style == 20 ? 55 : CHANCE[style];
+    if (chance <= 0 || sg->retro) return;
+    if (!rng.p(chance)) return;
+    int mode = rng.r(3);                      // 0 sings the melody, 1 choir under the chorus, 2 both
+    if (!((sd->act[0] | sd->act[1] | sd->act[2]) & A_P)) mode = 0;     // no pad to double: the voice sings the melody
+    sg->prog[R_V] = rng.r(2) ? 52 : 53;       // choir aahs or voice oohs
+    size_t n0 = sg->notes.size();
+    auto secType = [&](float t) {
+      int b = 0; while (b + 1 < sg->nBars && sg->barT[b + 1] <= t) b++;
+      return sg->secs[sg->secOf[b]].type;
+    };
+    for (size_t i = 0; i < n0; i++) {
+      Nt n = sg->notes[i];
+      char ty = secType(n.t0);
+      if (n.role == R_MEL && mode != 1 && (ty == 'B' || ty == 'C')) {
+        int k = n.key; while (k > 79) k -= 12; while (k < 57) k += 12;
+        sg->notes.push_back({n.t0, n.t1 + 0.05f, (uint8_t)R_V, (uint8_t)k, (uint8_t)std::max(30, (int)(n.vel * 0.72f))});
+      } else if (n.role == R_PAD && mode != 0 && (ty == 'B' || ty == 'C' || ty == 'O')) {
+        int k = n.key; while (k > 76) k -= 12; while (k < 52) k += 12;
+        sg->notes.push_back({n.t0, n.t1, (uint8_t)R_V, (uint8_t)k, (uint8_t)std::max(30, (int)(n.vel * 0.8f))});
+      }
+    }
+  }
+
   void compose(Song &song, int style, uint32_t seed, const StyleDef *defs) {
     seed &= 0x7FFFFFFFu; if (!seed) seed = 1;
     const int retroFlag = (style >> 5) & 1; style &= 31;
@@ -821,7 +849,7 @@ struct Composer {
     auto pick = [&](const int *a) { int n = 0; while (a[n] >= 0 && n < 5) n++; return n ? a[rng.r(n)] : -1; };
     song.prog[R_MEL] = pick(sd->melProg); song.prog[R_CHORD] = pick(sd->chProg); song.prog[R_BASS] = pick(sd->bassProg);
     song.prog[R_PAD] = pick(sd->padProg); song.prog[R_X] = pick(sd->xProg); song.kit = pick(sd->kit);
-    song.prog[R_Y] = -1; song.prog[R_Z] = -1;
+    song.prog[R_Y] = -1; song.prog[R_Z] = -1; song.prog[R_V] = -1;
     { int any = sd->act[0] | sd->act[1] | sd->act[2];          // only styles that use the extra voices choose for them, so older songs are unchanged
       if (any & A_Y) song.prog[R_Y] = pick(sd->yProg);
       if (any & A_Z) song.prog[R_Z] = pick(sd->zProg); }
@@ -1012,6 +1040,7 @@ struct Composer {
         if (sd->crash != -1 && (sd->act[2] & A_D)) put(R_DRUM, 49, 80, g0, g0 + 12, 0, true);
       }
     }
+    voxLayer(style);
     // finish: sort out overlaps, compute the end
     std::stable_sort(song.notes.begin(), song.notes.end(), [](const Nt &a, const Nt &b) { return a.t0 < b.t0; });
     if (!gStudioNoShape) shapeNotes();
@@ -1111,11 +1140,11 @@ static int gmFallback(int prog) {   // what plays when the premium bank is absen
   switch (prog) { case 1000: return 0; case 1001: return 32; case 1002: return 33; default: return prog >= 1000 ? 0 : prog; }
 }
 static std::mutex gFontLock;
-static const float ROLE_PAN[NR] = {0.5f, 0.5f, 0.38f, 0.58f, 0.5f, 0.70f, 0.30f, 0.62f};
-static const float ROLE_WIDE[NR] = {0.12f, 0.0f, 0.42f, 0.26f, 0.55f, 0.45f, 0.45f, 0.40f};
-static const int ROLE_WDLY[NR] = {300, 0, 480, 590, 760, 400, 520, 650};   // samples (7..17 ms)
-static const float ROLE_SEND[NR] = {0.10f, 0.0f, 0.28f, 0.32f, 0.45f, 0.38f, 0.32f, 0.22f};
-static const float ROLE_HP[NR] = {40.0f, 0.0f, 110.0f, 160.0f, 120.0f, 200.0f, 100.0f, 90.0f};
+static const float ROLE_PAN[NR] = {0.5f, 0.5f, 0.38f, 0.58f, 0.5f, 0.70f, 0.30f, 0.62f, 0.50f};
+static const float ROLE_WIDE[NR] = {0.12f, 0.0f, 0.42f, 0.26f, 0.55f, 0.45f, 0.45f, 0.40f, 0.60f};
+static const int ROLE_WDLY[NR] = {300, 0, 480, 590, 760, 400, 520, 650, 720};   // samples (7..17 ms)
+static const float ROLE_SEND[NR] = {0.10f, 0.0f, 0.28f, 0.32f, 0.45f, 0.38f, 0.32f, 0.22f, 0.55f};
+static const float ROLE_HP[NR] = {40.0f, 0.0f, 110.0f, 160.0f, 120.0f, 200.0f, 100.0f, 90.0f, 150.0f};
 static const int STYLE_COUNT_MAX = 32;
 // Retro level trims [voicing][role]; the sampled mix is the reference. Measured with tools/calib.py
 static const float RETRO_TRIM[3][NR] = {
@@ -1183,11 +1212,11 @@ struct Studio {
     evi = 0; pos = 0; endPos = (uint64_t)(song.endSec * SR);
     melOn = 0; melHeld = 0;
     alloc(); if (!retroOn) makeTsf();
-    static const float vols[NR] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    static const float vols[NR] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     for (int r = 0; r < NR; r++) {
-      roleGain[r] = vols[r] * sd.vol[r] / 100.0f * 1.0f;
+      roleGain[r] = vols[r] * (r == R_V ? 38 : sd.vol[r]) / 100.0f * 1.0f;
       if (retroOn) {
-        static const float RG[NR] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};   // retro level trims, set by measurement
+        static const float RG[NR] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};   // retro level trims, set by measurement
         roleGain[r] *= RG[r] * RETRO_TRIM[song.sdp->retro < 0 || song.sdp->retro > 2 ? 0 : song.sdp->retro][r];
         rs[r].reset(sd.retro, r < 6 ? r : R_CHORD); rs[r].seed = 12345u + (uint32_t)r * 777u;
         t[r] = nullptr;
@@ -1482,7 +1511,7 @@ int st_midi(int style, uint32_t seed, uint8_t *out, int cap) {
     vlq(tr, 0); tr.push_back(0xFF); tr.push_back(0x2F); tr.push_back(0);
     file.insert(file.end(), "MTrk", "MTrk" + 4); be32(file, (uint32_t)tr.size()); file.insert(file.end(), tr.begin(), tr.end());
   }
-  static const int CH[NR] = {9, 1, 2, 3, 4, 5, 6, 7};
+  static const int CH[NR] = {9, 1, 2, 3, 4, 5, 6, 7, 8};
   for (int r = 0; r < NR; r++) {
     struct E { uint32_t tk; uint8_t on, key, vel; };
     std::vector<E> es;

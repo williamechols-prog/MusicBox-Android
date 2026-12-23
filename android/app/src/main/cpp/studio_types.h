@@ -2,8 +2,8 @@
 #pragma once
 #include <stdint.h>
 
-// Y and Z are extra voices that only some styles use (Power Ballad: a clean picking guitar, and distorted power chords).
-enum { R_DRUM = 0, R_BASS, R_CHORD, R_MEL, R_PAD, R_X, R_Y, R_Z, NR };
+// V is a wordless choir/voice layer some styles add at random (its notes are copied from the melody or the pad). Y and Z are extra voices that only some styles use (Power Ballad: a clean picking guitar, and distorted power chords).
+enum { R_DRUM = 0, R_BASS, R_CHORD, R_MEL, R_PAD, R_X, R_Y, R_Z, R_V, NR };
 enum { A_D = 1, A_B = 2, A_C = 4, A_M = 8, A_P = 16, A_X = 32, A_Y = 64, A_Z = 128 };
 enum { CM_BLOCK = 0, CM_ARP, CM_ARPUD, CM_ALB, CM_STRUM, CM_SUS, CM_STAB, CM_BOOM };
 enum { SC_MAJ = 0, SC_MIN, SC_DOR, SC_MIX, SC_LYD, SC_PMAJ, SC_PMIN, SC_BLUES, SC_COUNT };
