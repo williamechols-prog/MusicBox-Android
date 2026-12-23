@@ -4,12 +4,12 @@
 
 enum { R_DRUM = 0, R_BASS, R_CHORD, R_MEL, R_PAD, R_X, NR };
 enum { A_D = 1, A_B = 2, A_C = 4, A_M = 8, A_P = 16, A_X = 32 };
-enum { CM_BLOCK = 0, CM_ARP, CM_ARPUD, CM_ALB, CM_STRUM, CM_SUS };
+enum { CM_BLOCK = 0, CM_ARP, CM_ARPUD, CM_ALB, CM_STRUM, CM_SUS, CM_STAB, CM_BOOM };
 enum { SC_MAJ = 0, SC_MIN, SC_DOR, SC_MIX, SC_LYD, SC_PMAJ, SC_PMIN, SC_BLUES, SC_COUNT };
 // Programs 1000 and up address the premium bank (sampled piano and basses); without it they fall back to General MIDI.
 enum { P_PIANO = 1000, P_UPRIGHT = 1001, P_JBASS = 1002 };
 // xMode: extra layer
-enum { X_NONE = 0, X_OCT, X_THIRD, X_ARP, X_PLUCK8 };
+enum { X_NONE = 0, X_OCT, X_THIRD, X_ARP, X_PLUCK8, X_STAB, X_ROLL };
 
 struct Lane { int key; const char *pat; int vel; };      // drum lane; key 0 ends a groove
 struct Comp { const char *pat; int mode; };               // chord rhythm; pat NULL ends the list
@@ -41,6 +41,11 @@ struct StyleDef {
   const char *endMaj, *endMin;
   int crash;
   int retro;                   // Retro Synth voicing: 0 analog, 1 chip, 2 soft (pads, bells, sine and triangle)
+  // v4.2: how the players of rhythm-driven styles shape their notes (0 = the older default for each)
+  int bassGate, bassCap;       // bass note length as a percent of the gap to the next hit, and its cap in steps
+  int stabLen;                 // length of a CM_STAB chord, in tenths of a step
+  int cv;                      // chord voicing: 0 close voicing, 1 guitar (five strings, open position), 2 top three notes (skank)
+  const char *xpat;            // X_STAB pattern (16 characters, x = hit)
 };
 
 const StyleDef *studio_styles(int *count);

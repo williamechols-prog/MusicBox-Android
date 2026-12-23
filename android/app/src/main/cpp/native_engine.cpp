@@ -18,6 +18,12 @@ JNIEXPORT void JNICALL Java_app_chiptunebox_Native_nSetAuto(JNIEnv *, jclass, ji
   cb_set_auto(inst, on == JNI_TRUE);
 }
 
+JNIEXPORT void JNICALL Java_app_chiptunebox_Native_nSetPool(JNIEnv *env, jclass, jint inst, jintArray styles, jboolean random) {
+  int tmp[8]; int n = 0;
+  if (styles) { n = env->GetArrayLength(styles); if (n > 6) n = 6; if (n > 0) env->GetIntArrayRegion(styles, 0, n, tmp); }
+  cb_set_pool(inst, tmp, n, random == JNI_TRUE);
+}
+
 JNIEXPORT void JNICALL Java_app_chiptunebox_Native_nSetVolume(JNIEnv *, jclass, jint inst, jint v) {
   cb_set_volume(inst, v);
 }

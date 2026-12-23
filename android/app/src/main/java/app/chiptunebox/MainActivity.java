@@ -60,7 +60,8 @@ public class MainActivity extends Activity {
     private TextView[] lookKeys;
     private int look;
     // controls
-    private TextView btnPlay, keyAuto, keyLock, segStudio, segRetro;
+    private TextView btnPlay, segStudio, segRetro;
+    private final TextView[] presetKeys = new TextView[Presets.COUNT];
     private TextView[] styleKeys = new TextView[Native.STUDIO_COUNT];
     private LinearLayout gridBox;
     private boolean gridRetro;
@@ -242,10 +243,7 @@ public class MainActivity extends Activity {
 
     private void buildLookRow(LinearLayout col) {
         LinearLayout r = hbox();
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        TextView lab = label("DISPLAY", 10, 0xFFB9A774, true);
-        lab.setLetterSpacing(0.18f);
-        r.addView(lab, lp(-2, -2, 0, 2, 0, 8, 0));
+        r.setGravity(Gravity.CENTER);
         lookKeys = new TextView[Skin.LOOKS.length];
         for (int i = 0; i < Skin.LOOKS.length; i++) {
             TextView k = key(Skin.LOOKS[i].name, Skin.Kind.STEEL, 9, 7);
@@ -255,7 +253,7 @@ public class MainActivity extends Activity {
             lookKeys[i] = k;
             r.addView(k, lp(0, -1, 1, i == 0 ? 0 : 3, 0, 0, 0));
         }
-        col.addView(r, row(26, 0, 0, 0, 8));
+        col.addView(r, row(26, 22, 0, 22, 8));      // centered, with the same margin on both sides
     }
 
     private void buildTransport(LinearLayout col) {
@@ -268,21 +266,111 @@ public class MainActivity extends Activity {
         t.addView(next, lp(0, -1, 1, 0, 0, 0, 0));
         col.addView(t, row(54, 0, 0, 0, 8));
 
-        LinearLayout r = hbox();
-        TextView newSong = key("NEW SONG", Skin.Kind.BRASS, 12, 11);
-        keyAuto = key("AUTO", Skin.Kind.WOOD, 12, 11);
-        keyLock = key("LOCK", Skin.Kind.WOOD, 12, 11);
-        r.addView(newSong, lp(0, -1, 1.5f, 0, 0, 6, 0));
-        r.addView(keyAuto, lp(0, -1, 1, 0, 0, 6, 0));
-        r.addView(keyLock, lp(0, -1, 1, 0, 0, 0, 0));
-        col.addView(r, row(36, 0, 0, 0, 10));
-
         btnPlay.setOnClickListener(v -> { askNotificationPermission(); PlayerService.cmd(this, PlayerService.A_TOGGLE); });
-        newSong.setOnClickListener(v -> { askNotificationPermission(); PlayerService.cmd(this, PlayerService.A_NEXT); });
-        prev.setOnClickListener(v -> stepStyle(-1));
-        next.setOnClickListener(v -> stepStyle(1));
-        keyAuto.setOnClickListener(v -> PlayerService.cmdAuto(this, true));
-        keyLock.setOnClickListener(v -> PlayerService.cmdAuto(this, false));
+        prev.setOnClickListener(v -> { askNotificationPermission(); PlayerService.cmd(this, PlayerService.A_PREV); });
+        next.setOnClickListener(v -> { askNotificationPermission(); PlayerService.cmd(this, PlayerService.A_NEXT); });
+
+        TextView cap = label("PRESETS   \u00b7   HOLD 2 SECONDS TO CHOOSE GENRES", 8.5f, 0xFFB9A774, true);
+        cap.setLetterSpacing(0.12f);
+        col.addView(cap, lp(-2, -2, 0, 2, 0, 0, 4));
+        LinearLayout r = hbox();
+        for (int i = 0; i < Presets.COUNT; i++) {
+            final int idx = i;
+            TextView k = key("PRESET " + (i + 1), Skin.Kind.WOOD, 11, 11);
+            holdToEdit(k, idx);
+            presetKeys[i] = k;
+            r.addView(k, lp(0, -1, 1, i == 0 ? 0 : 3, 0, i == Presets.COUNT - 1 ? 0 : 3, 0));
+        }
+        col.addView(r, row(36, 0, 0, 0, 10));
+    }
+
+    private long holdStart;
+    private boolean holdFired;
+    private Runnable holdTask;
+
+    /** A tap switches the preset on or off. Holding for two seconds opens its settings. */
+    private void holdToEdit(final TextView k, final int idx) {
+        k.setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    holdFired = false;
+                    holdTask = () -> { holdFired = true; k.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); editPreset(idx); };
+                    handler.postDelayed(holdTask, 2000);
+                    break;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    if (holdTask != null) handler.removeCallbacks(holdTask);
+                    break;
+                default:
+                    break;
+            }
+            return false;
+        });
+        k.setOnClickListener(v -> {
+            if (holdFired) { holdFired = false; return; }
+            togglePreset(idx);
+        });
+    }
+
+    private void togglePreset(int idx) {
+        askNotificationPermission();
+        if (Presets.active(prefs) == idx) { PlayerService.cmdPreset(this, -1); toast("Preset " + (idx + 1) + " off. Staying on this genre"); }
+        else PlayerService.cmdPreset(this, idx);
+        refresh();
+    }
+
+    private void editPreset(final int idx) {
+        final String[] names = new String[Native.STUDIO_COUNT + Native.RETRO_IDS.length];
+        final int[] ids = new int[names.length];
+        for (int i = 0; i < Native.STUDIO_COUNT; i++) { names[i] = Native.nStyleName(i); ids[i] = i; }
+        for (int i = 0; i < Native.RETRO_IDS.length; i++) {
+            int n = Native.STUDIO_COUNT + i;
+            ids[n] = Native.RETRO_IDS[i] | Native.RETRO;
+            names[n] = Native.nStyleName(Native.RETRO_IDS[i]) + "  (Retro Synth)";
+        }
+        int[] have = Presets.list(prefs, idx);
+        final boolean[] on = new boolean[names.length];
+        int count = 0;
+        for (int v : have) for (int i = 0; i < ids.length; i++) if (ids[i] == v) { on[i] = true; count++; }
+        final int[] picked = {count};
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(4), dp(16), 0);
+        final android.widget.RadioGroup group = new android.widget.RadioGroup(this);
+        group.setOrientation(LinearLayout.HORIZONTAL);
+        android.widget.RadioButton rot = new android.widget.RadioButton(this), rnd = new android.widget.RadioButton(this);
+        rot.setId(1); rnd.setId(2);
+        rot.setText("In order"); rnd.setText("Random");
+        rot.setTextColor(TEXT); rnd.setTextColor(TEXT);
+        group.addView(rot); group.addView(rnd);
+        group.check(Presets.random(prefs, idx) ? 2 : 1);
+        box.addView(group, lp(-1, -2, 0, 0, 0, 0, 2));
+        final TextView head = label("", 12, MUTED, false);
+        box.addView(head, lp(-2, -2, 0, 0, 0, 0, 4));
+        final Runnable upd = () -> head.setText("Choose up to " + Presets.MAX + " genres  \u00b7  " + picked[0] + " chosen");
+        upd.run();
+        final android.widget.ListView list = new android.widget.ListView(this);
+        list.setChoiceMode(android.widget.ListView.CHOICE_MODE_MULTIPLE);
+        list.setAdapter(new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_multiple_choice, names));
+        for (int i = 0; i < on.length; i++) list.setItemChecked(i, on[i]);
+        list.setOnItemClickListener((parent, view, pos, id) -> {
+            int n = 0; for (int i = 0; i < names.length; i++) if (list.isItemChecked(i)) n++;
+            if (n > Presets.MAX) { list.setItemChecked(pos, false); toast("A preset holds up to " + Presets.MAX + " genres"); n--; }
+            picked[0] = n; upd.run();
+        });
+        box.addView(list, lp(-1, dp(320), 0, 0, 0, 0, 0));
+        new AlertDialog.Builder(this, DIALOG).setTitle("Preset " + (idx + 1)).setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    int n = 0; int[] out = new int[Presets.MAX];
+                    for (int i = 0; i < ids.length && n < Presets.MAX; i++) if (list.isItemChecked(i)) out[n++] = ids[i];
+                    if (n == 0) { toast("Pick at least one genre. Nothing changed"); return; }
+                    Presets.save(prefs, idx, java.util.Arrays.copyOf(out, n), group.getCheckedRadioButtonId() == 2);
+                    if (Presets.active(prefs) == idx) PlayerService.cmd(this, PlayerService.A_POOL);
+                    toast("Preset " + (idx + 1) + " saved. Tap it to play");
+                    refresh();
+                })
+                .setNegativeButton("Cancel", null).show();
     }
 
     private void buildStyleGrid(LinearLayout col) {
@@ -451,33 +539,12 @@ public class MainActivity extends Activity {
         else { prefs.edit().putInt("style", next).apply(); refresh(); }
     }
 
-    private int[] order(boolean retro) {
-        if (retro) { int[] o = new int[Native.RETRO_IDS.length]; for (int i = 0; i < o.length; i++) o[i] = Native.RETRO_IDS[i] | Native.RETRO; return o; }
-        int[] o = new int[Native.STUDIO_COUNT]; for (int i = 0; i < o.length; i++) o[i] = i; return o;
-    }
-
-    private void stepStyle(int dir) {
-        int cur = pendingStyle >= 0 ? pendingStyle : currentStyle();
-        int[] o = order(Native.isRetro(cur));
-        int pos = 0;
-        for (int i = 0; i < o.length; i++) if (o[i] == cur) pos = i;
-        for (int t = 0; t < o.length; t++) {
-            pos = (pos + dir + o.length) % o.length;
-            if (styleAvailable(o[pos])) { pickStyle(o[pos]); return; }
-        }
-    }
-
     // ---------------------------------------------------------------- state
     private int currentStyle() {
         if (PlayerService.sStarted) return Native.nInfo(0)[0];
         int s = prefs.getInt("style", 0);
         if ((s & 31) >= Native.STUDIO_COUNT) s = 0;
         return s;
-    }
-
-    private boolean autoOn() {
-        if (PlayerService.sStarted) return Native.nInfo(0)[4] == 1;
-        return prefs.getBoolean("auto", true);
     }
 
     private static String clock(int s) { return String.format(Locale.US, "%d:%02d", Math.max(0, s) / 60, Math.max(0, s) % 60); }
@@ -490,7 +557,7 @@ public class MainActivity extends Activity {
             if ((started && info[0] == pendingStyle) || android.os.SystemClock.uptimeMillis() > pendingUntil) pendingStyle = -1;
             else style = pendingStyle;
         }
-        boolean auto = autoOn();
+        int preset = Presets.active(prefs);
         boolean retro = Native.isRetro(style);
         Skin.Look l = Skin.LOOKS[look];
 
@@ -499,7 +566,7 @@ public class MainActivity extends Activity {
         setKey(segRetro, retro ? Skin.Kind.BRASS : Skin.Kind.WOOD, retro, 9);
 
         String name = Native.nStyleName(style);
-        tvMode.setText((retro ? "RETRO SYNTH" : "STUDIO") + "  \u00b7  " + (auto ? "AUTO" : "LOCKED"));
+        tvMode.setText((retro ? "RETRO SYNTH" : "STUDIO") + (preset >= 0 ? "  \u00b7  PRESET " + (preset + 1) : ""));
         tvStyle.setText(l.crt ? "> " + name.toUpperCase(Locale.US) + "_" : (l.lcdLight || l.font.equals("sharetech.ttf") ? name.toUpperCase(Locale.US) : name));
         String code = started ? SongCode.encode(info[0], info[1]) : "----  ----";
         tvKey.setText(started ? "KEY " + SongCode.keyName(info[2]).toUpperCase(Locale.US) + (info[9] == 1 ? " MINOR" : " MAJOR") + "   \u00b7   " + info[3] + " BPM" : "PRESS PLAY");
@@ -510,8 +577,7 @@ public class MainActivity extends Activity {
         tvTotal.setText(started ? clock(total) : "0:00");
 
         btnPlay.setText(PlayerService.sPlaying ? "PAUSE" : "PLAY");
-        setKey(keyAuto, auto ? Skin.Kind.BRASS : Skin.Kind.WOOD, false, 11);
-        setKey(keyLock, auto ? Skin.Kind.WOOD : Skin.Kind.BRASS, false, 11);
+        for (int i = 0; i < presetKeys.length; i++) setKey(presetKeys[i], i == preset ? Skin.Kind.BRASS : Skin.Kind.WOOD, false, 11);
         for (int i = 0; i < styleKeys.length; i++) {
             TextView k = styleKeys[i];
             if (k == null) continue;

@@ -6,6 +6,7 @@ void cb_init(int inst);
 void cb_start(int inst, int style, uint32_t seed, bool autoOn);
 void cb_request(int inst, int style, uint32_t seed);
 void cb_set_auto(int inst, bool on);
+void cb_set_pool(int inst, const int *styles, int n, bool random);
 void cb_set_volume(int inst, int v);
 void cb_set_stage(int inst, int width, int space, int tone);
 void cb_render(int inst, int16_t *out, int frames);

@@ -10,6 +10,8 @@ void st_init(int inst);
 void st_start(int inst, int style, uint32_t seed, bool autoOn);
 void st_request(int inst, int style, uint32_t seed);
 void st_set_auto(int inst, bool on);
+// A preset: when a song ends the next one comes from this list (style numbers, +32 for Retro), in order or at random. n = 0 clears it.
+void st_set_pool(int inst, const int *styles, int n, bool random);
 void st_set_volume(int inst, int v);
 void st_set_stage(int inst, int width, int space, int tone);   // percent, percent, dB
 void st_render(int inst, int16_t *out, int frames);

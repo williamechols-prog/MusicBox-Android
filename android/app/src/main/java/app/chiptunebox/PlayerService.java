@@ -25,6 +25,9 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
+
+import java.util.ArrayList;
 
 import java.util.Random;
 
@@ -35,12 +38,14 @@ import java.util.Random;
 public class PlayerService extends Service {
     static final String A_TOGGLE = "app.chiptunebox.TOGGLE";
     static final String A_PLAY = "app.chiptunebox.PLAY";
-    static final String A_NEXT = "app.chiptunebox.NEXT";        // a new song in the same style
+    static final String A_NEXT = "app.chiptunebox.NEXT";        // the next track
+    static final String A_PREV = "app.chiptunebox.PREV";        // the previous track (or the start of this one)
+    static final String A_PRESET = "app.chiptunebox.PRESET";    // switch a preset on (0..3) or off (-1)
+    static final String A_POOL = "app.chiptunebox.POOL";        // a preset was edited: hand its genres to the engine
     static final String A_STOP = "app.chiptunebox.STOP";
     static final String A_STYLE = "app.chiptunebox.STYLE";
     static final String A_RECIPE = "app.chiptunebox.RECIPE";    // a saved or shared song
-    static final String A_AUTO = "app.chiptunebox.AUTO";
-    static final String X_STYLE = "style", X_SEED = "seed", X_AUTO = "auto";
+    static final String X_STYLE = "style", X_SEED = "seed", X_PRESET = "preset";
 
     static final String PREFS = "cb";
     private static final String CHANNEL = "playback";
@@ -67,6 +72,11 @@ public class PlayerService extends Service {
     private Handler main;
     private int shownStyle = -1, shownSeed = 0;
     private boolean shownPlaying;
+    // the tracks played so far, so the back key can return to them
+    private final ArrayList<int[]> history = new ArrayList<>();
+    private int histPos = -1;
+    private int[] pending;
+    private long pendingUntil;
 
     // ---------------------------------------------------------------- commands from the UI
     static void cmd(Context c, String action) {
@@ -74,19 +84,19 @@ public class PlayerService extends Service {
     }
 
     static void cmdStyle(Context c, int style) {
-        c.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("auto", false).putInt("style", style).apply();
+        c.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("preset", -1).putInt("style", style).apply();
         c.startForegroundService(new Intent(c, PlayerService.class).setAction(A_STYLE).putExtra(X_STYLE, style));
     }
 
     static void cmdRecipe(Context c, int style, int seed) {
-        c.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("auto", false).putInt("style", style).apply();
+        c.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("preset", -1).putInt("style", style).apply();
         c.startForegroundService(new Intent(c, PlayerService.class).setAction(A_RECIPE)
                 .putExtra(X_STYLE, style).putExtra(X_SEED, seed));
     }
 
-    static void cmdAuto(Context c, boolean on) {
-        c.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("auto", on).apply();
-        c.startForegroundService(new Intent(c, PlayerService.class).setAction(A_AUTO).putExtra(X_AUTO, on));
+    static void cmdPreset(Context c, int idx) {
+        c.getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("preset", idx).apply();
+        c.startForegroundService(new Intent(c, PlayerService.class).setAction(A_PRESET).putExtra(X_PRESET, idx));
     }
 
     // ---------------------------------------------------------------- lifecycle
@@ -109,7 +119,8 @@ public class PlayerService extends Service {
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { playNow(); }
             @Override public void onPause() { pauseNow(); }
-            @Override public void onSkipToNext() { newSong(); }
+            @Override public void onSkipToNext() { nextTrack(); }
+            @Override public void onSkipToPrevious() { prevTrack(); }
             @Override public void onStop() { stopAll(); }
         });
         session.setActive(true);
@@ -135,16 +146,23 @@ public class PlayerService extends Service {
                 if (wantPlay) pauseNow(); else playNow();
                 break;
             case A_NEXT:
-                newSong();
+                nextTrack();
+                break;
+            case A_PREV:
+                prevTrack();
+                break;
+            case A_PRESET:
+                if (intent != null) setPreset(intent.getIntExtra(X_PRESET, -1));
+                break;
+            case A_POOL:
+                ensureEngine();
+                applyPool();
                 break;
             case A_STYLE:
                 if (intent != null) setStyle(intent.getIntExtra(X_STYLE, 0));
                 break;
             case A_RECIPE:
                 if (intent != null) playRecipe(intent.getIntExtra(X_STYLE, 0), intent.getIntExtra(X_SEED, 1));
-                break;
-            case A_AUTO:
-                if (intent != null) setAuto(intent.getBooleanExtra(X_AUTO, true));
                 break;
             case A_STOP:
                 stopAll();
@@ -179,14 +197,22 @@ public class PlayerService extends Service {
         if (sStarted) return;
         Native.nSetVolume(0, prefs.getInt("vol", 128));
         Native.applyStage(prefs, 0);
-        boolean auto = prefs.getBoolean("auto", true);
         boolean studioOk = FontStore.ensure(getApplicationContext());
         Native.migrate(prefs);
         int style = prefs.getInt("style", studioOk ? rnd.nextInt(Native.STUDIO_COUNT) : (Native.RETRO | Native.RETRO_IDS[rnd.nextInt(Native.RETRO_IDS.length)]));
         if ((style & 31) >= Native.STUDIO_COUNT) style = 0;
         if (Native.isRetro(style) && !Native.retroHas(style & 31)) style = Native.switchMode(style, true);
         if (!studioOk) style = Native.switchMode(style, true);
-        Native.nStart(0, style, Native.randomSeed(rnd), auto);
+        int pre = Presets.active(prefs);
+        if (pre >= 0) {                                  // a preset is on: start inside its list
+            int[] l = poolFor(pre);
+            boolean in = false; for (int v : l) if (v == style) in = true;
+            if (!in) style = Presets.random(prefs, pre) ? l[rnd.nextInt(l.length)] : l[0];
+        }
+        int seed0 = Native.randomSeed(rnd);
+        Native.nStart(0, style, seed0, false);
+        applyPool();
+        history.clear(); history.add(new int[] {style, seed0}); histPos = 0; pending = null;
         sStarted = true;
         running = true;
         thread = new Thread(this::audioLoop, "chiptune-audio");
@@ -218,33 +244,120 @@ public class PlayerService extends Service {
         refreshNotification();
     }
 
-    private void newSong() {
+    // ---------------------------------------------------------------- tracks, presets
+    private static boolean same(int[] a, int[] b) { return a[0] == b[0] && a[1] == b[1]; }
+
+    /** Notes a track change that the engine made on its own (a song ending) in the history. */
+    private void observe() {
+        if (!sStarted) return;
+        int[] i = Native.nInfo(0);
+        int[] c = {i[0], i[1]};
+        if (pending != null) {
+            if (same(c, pending) || SystemClock.uptimeMillis() > pendingUntil) pending = null; else return;
+        }
+        if (histPos >= 0 && histPos < history.size() && same(history.get(histPos), c)) return;
+        if (histPos + 1 < history.size() && same(history.get(histPos + 1), c)) { histPos++; return; }
+        while (history.size() > histPos + 1) history.remove(history.size() - 1);
+        history.add(c);
+        if (history.size() > 80) history.remove(0);
+        histPos = history.size() - 1;
+    }
+
+    private void playNew(int style, int seed) {
+        observe();
+        while (history.size() > histPos + 1) history.remove(history.size() - 1);
+        history.add(new int[] {style, seed});
+        if (history.size() > 80) history.remove(0);
+        histPos = history.size() - 1;
+        pending = new int[] {style, seed}; pendingUntil = SystemClock.uptimeMillis() + 8000;
+        Native.nRequest(0, style, seed);
+    }
+
+    private void playHistory(int pos) {
+        histPos = pos;
+        pending = history.get(pos); pendingUntil = SystemClock.uptimeMillis() + 8000;
+        Native.nRequest(0, pending[0], pending[1]);
+    }
+
+    /** A preset's genres that can play right now (Studio needs the sound bank; without it they play as Retro Synth). */
+    private int[] poolFor(int preset) {
+        int[] l = Presets.list(prefs, preset);
+        boolean studioOk = Native.nFontReady();
+        int[] out = new int[l.length]; int n = 0;
+        for (int v : l) {
+            int w = studioOk || Native.isRetro(v) ? v : Native.switchMode(v, true);
+            boolean dup = false; for (int k = 0; k < n; k++) if (out[k] == w) dup = true;
+            if (!dup) out[n++] = w;
+        }
+        return java.util.Arrays.copyOf(out, n);
+    }
+
+    private void applyPool() {
+        int pre = Presets.active(prefs);
+        if (pre < 0) Native.nSetPool(0, null, false);
+        else Native.nSetPool(0, poolFor(pre), Presets.random(prefs, pre));
+    }
+
+    private int styleAfter(int cur) {
+        int pre = Presets.active(prefs);
+        if (pre < 0) return cur;                         // no preset: the next track is another song in the same genre
+        int[] l = poolFor(pre);
+        if (l.length == 0) return cur;
+        if (Presets.random(prefs, pre)) {
+            int k = l[rnd.nextInt(l.length)];
+            for (int t = 0; t < 12 && l.length > 1 && k == cur; t++) k = l[rnd.nextInt(l.length)];
+            return k;
+        }
+        int at = -1; for (int i = 0; i < l.length; i++) if (l[i] == cur) at = i;
+        return l[(at + 1) % l.length];
+    }
+
+    private void nextTrack() {
         ensureEngine();
+        observe();
+        if (histPos + 1 < history.size()) playHistory(histPos + 1);
+        else playNew(styleAfter(Native.nInfo(0)[0]), Native.randomSeed(rnd));
+        if (!wantPlay) playNow();
+    }
+
+    private void prevTrack() {
+        ensureEngine();
+        observe();
         int[] info = Native.nInfo(0);
-        Native.nRequest(0, info[0], Native.randomSeed(rnd));
+        if (info[6] > 5 || histPos <= 0) {               // well into the song, or the first one: back to its start
+            pending = new int[] {info[0], info[1]}; pendingUntil = SystemClock.uptimeMillis() + 8000;
+            Native.nRequest(0, info[0], info[1]);
+        } else playHistory(histPos - 1);
+        if (!wantPlay) playNow();
+    }
+
+    private void setPreset(int idx) {
+        ensureEngine();
+        if (idx < 0 || idx >= Presets.COUNT) { Presets.setActive(prefs, -1); applyPool(); return; }
+        Presets.setActive(prefs, idx);
+        applyPool();
+        int[] l = poolFor(idx);
+        int style = Presets.random(prefs, idx) ? l[rnd.nextInt(l.length)] : l[0];
+        playNew(style, Native.randomSeed(rnd));
         if (!wantPlay) playNow();
     }
 
     private void setStyle(int style) {
         ensureEngine();
-        Native.nSetAuto(0, false);
-        prefs.edit().putBoolean("auto", false).putInt("style", style).apply();
-        Native.nRequest(0, style, Native.randomSeed(rnd));
+        Presets.setActive(prefs, -1);
+        applyPool();
+        prefs.edit().putInt("style", style).apply();
+        playNew(style, Native.randomSeed(rnd));
         if (!wantPlay) playNow();
     }
 
     private void playRecipe(int style, int seed) {
         ensureEngine();
-        Native.nSetAuto(0, false);
-        prefs.edit().putBoolean("auto", false).putInt("style", style).apply();
-        Native.nRequest(0, style, seed);
+        Presets.setActive(prefs, -1);
+        applyPool();
+        prefs.edit().putInt("style", style).apply();
+        playNew(style, seed);
         if (!wantPlay) playNow();
-    }
-
-    private void setAuto(boolean on) {
-        ensureEngine();
-        Native.nSetAuto(0, on);
-        prefs.edit().putBoolean("auto", on).apply();
     }
 
     private void stopAll() {
@@ -339,9 +452,10 @@ public class PlayerService extends Service {
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
             if (sStarted) {
+                observe();
                 int[] info = Native.nInfo(0);
                 if (info[0] != shownStyle || info[1] != shownSeed || wantPlay != shownPlaying) refreshNotification();
-                if (prefs.getInt("style", -1) != info[0] && prefs.getBoolean("auto", true)) prefs.edit().putInt("style", info[0]).apply();
+                if (prefs.getInt("style", -1) != info[0]) prefs.edit().putInt("style", info[0]).apply();
             }
             main.postDelayed(this, 1000);
         }
@@ -363,7 +477,8 @@ public class PlayerService extends Service {
         if (sStarted) {
             int[] info = Native.nInfo(0);
             title = Native.nStyleName(info[0]) + (Native.isRetro(info[0]) ? " (Retro)" : "") + " in " + SongCode.keyName(info[2]);
-            text = info[3] + " bpm" + (info[4] == 1 ? "  \u00b7  auto" : "") + "  \u00b7  " + SongCode.encode(info[0], info[1]);
+            int pre = Presets.active(prefs);
+            text = (pre >= 0 ? "Preset " + (pre + 1) + "  \u00b7  " : "") + info[3] + " bpm  \u00b7  " + SongCode.encode(info[0], info[1]);
             shownStyle = info[0];
             shownSeed = info[1];
         }
@@ -379,9 +494,10 @@ public class PlayerService extends Service {
                 .setOngoing(playing)
                 .setOnlyAlertOnce(true)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .addAction(action(android.R.drawable.ic_media_previous, "Previous", A_PREV, 4))
                 .addAction(action(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
                         playing ? "Pause" : "Play", A_TOGGLE, 1))
-                .addAction(action(android.R.drawable.ic_media_next, "New song", A_NEXT, 2))
+                .addAction(action(android.R.drawable.ic_media_next, "Next", A_NEXT, 2))
                 .addAction(action(android.R.drawable.ic_menu_close_clear_cancel, "Stop", A_STOP, 3))
                 .setStyle(new Notification.MediaStyle()
                         .setMediaSession(session.getSessionToken())
@@ -393,7 +509,7 @@ public class PlayerService extends Service {
                 .build());
         session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
-                        | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_STOP)
+                        | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_STOP)
                 .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
                         PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
                 .build());

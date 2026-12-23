@@ -14,6 +14,8 @@ final class Native {
     static native void nStart(int inst, int style, int seed, boolean autoOn);
     static native void nRequest(int inst, int style, int seed);
     static native void nSetAuto(int inst, boolean on);
+    /** A preset's genres (style numbers, up to 6): the next song comes from them in order or at random. null clears it. */
+    static native void nSetPool(int inst, int[] styles, boolean random);
     static native boolean nLoadPremium(String path);
     static native boolean nPremiumReady();
     static native void nSetVolume(int inst, int v);

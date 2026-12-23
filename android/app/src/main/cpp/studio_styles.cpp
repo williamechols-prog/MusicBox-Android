@@ -35,16 +35,16 @@ static const Lane PB1[] = {{KICK, "x.......x.......", 56}, {SHAK, "x.x.x.x.x.x.x
 static const Lane PB2[] = {{KICK, "x.......x.......", 66}, {RIMS, "....x.......x...", 52}, {CHH, "x.x.x.x.x.x.x.x.", 44}, {0, 0, 0}};
 static const Lane CM1[] = {{KICK, "x...............", 40}, {SHAK, "x.x.x.x.x.x.x.x.", 26}, {0, 0, 0}};
 static const Lane CM2[] = {{KICK, "x.......x.......", 54}, {TOML, "............x...", 40}, {SHAK, "x.x.x.x.x.x.x.x.", 30}, {0, 0, 0}};
-static const Lane FK1[] = {{KICK, "x.......x.......", 70}, {SHAK, "x.x.x.x.x.x.x.x.", 40}, {RIMS, "....x.......x...", 54}, {0, 0, 0}};
-static const Lane FK2[] = {{KICK, "x.......x.x.....", 76}, {SNAR, "....x.......x...", 80}, {SHAK, "x.x.x.x.x.x.x.x.", 44}, {CHH, "x.x.x.x.x.x.x.x.", 40}, {0, 0, 0}};
-static const Lane RG1[] = {{KICK, "........x.......", 82}, {RIMS, "........x.......", 70}, {CHH, "x.x.x.x.x.x.x.x.", 42}, {0, 0, 0}};
-static const Lane RG2[] = {{KICK, "........x.......", 88}, {RIMS, "........x.......", 74}, {CHH, "x.x.x.x.x.x.x.x.", 48}, {SHAK, "..x...x...x...x.", 40}, {0, 0, 0}};
+static const Lane FK1[] = {{KICK, "x.......x.......", 66}, {SHAK, "x.x.x.x.x.x.x.x.", 38}, {RIMS, "....x.......x...", 50}, {0, 0, 0}};
+static const Lane FK2[] = {{KICK, "x.......x.x.....", 72}, {SNAR, "....x.......x...", 62}, {SHAK, "x.x.x.x.x.x.x.x.", 44}, {TAMB, "....x.......x...", 50}, {0, 0, 0}};
+static const Lane RG1[] = {{KICK, "........x.......", 84}, {RIMS, "........x.......", 74}, {CHH, "x.x.x.x.x.x.x.x.", 40}, {SHAK, "..x...x...x...x.", 26}, {0, 0, 0}};
+static const Lane RG2[] = {{KICK, "x...x...x...x...", 80}, {RIMS, "........x.......", 78}, {CHH, "x.x.x.x.x.x.x.x.", 46}, {OHH, "..............x.", 40}, {SHAK, "..x...x...x...x.", 34}, {0, 0, 0}};
 static const Lane SW1[] = {{KICK, "x...x...x...x...", 90}, {CLAP, "....x.......x...", 80}, {CHH, "x.x.x.x.x.x.x.x.", 52}, {0, 0, 0}};
 static const Lane SW2[] = {{KICK, "x...x...x...x...", 96}, {SNAR, "....x.......x...", 84}, {CLAP, "....x.......x...", 70}, {CHH, "XgxgXgxgXgxgXgxg", 56}, {OHH, "..x...x...x...x.", 44}, {0, 0, 0}};
 static const Lane CL1[] = {{36, "x.....x.....", 60}, {TOML, "..x...x.x.x.", 40}, {0, 0, 0}};
 static const Lane CL2[] = {{36, "x.....x.....", 70}, {TOML, "..x...x.x.x.", 50}, {RIMS, "x.x.x.x.x.x.", 30}, {0, 0, 0}};
-static const Lane FN1[] = {{KICK, "x..x..x...x..x..", 84}, {SNAR, "....x..o.o..x..o", 78}, {CHH, "xoxoxoxoxoxoxoxo", 46}, {0, 0, 0}};
-static const Lane FN2[] = {{KICK, "x..x..x...x..x..", 90}, {SNAR, "....X..o.o..X..o", 86}, {CHH, "xoxoxoxoxoxoxoxo", 50}, {OHH, "..............x.", 54}, {0, 0, 0}};
+static const Lane FN1[] = {{KICK, "x..x..x...x..x..", 86}, {SNAR, "....x..o.o.ox..o", 80}, {CHH, "xoxoxoxoxoxoxoxo", 44}, {0, 0, 0}};
+static const Lane FN2[] = {{KICK, "x..x..x..xx..x..", 92}, {SNAR, "....X..o.o.oX..o", 88}, {CHH, "xoxoxoxoxoxoxoxo", 48}, {OHH, "......x.......x.", 56}, {0, 0, 0}};
 static const Lane PP1[] = {{KICK, "x.......x.......", 88}, {SNAR, "....x.......x...", 84}, {CHH, "x.x.x.x.x.x.x.x.", 56}, {0, 0, 0}};
 static const Lane PP2[] = {{KICK, "x..x....x.x.....", 94}, {SNAR, "....X.......X...", 92}, {CHH, "XoxoXoxoXoxoXoxo", 60}, {0, 0, 0}};
 
@@ -128,30 +128,32 @@ static const StyleDef STYLES[] = {
    {"I4 A8 B8 C8 B8 A8 O4", "I4 A8 A8 B8 C8 B8 O4", 0, 0},
    26, 64, 90, 96, 48, 70, 28, 55, 8, 0, 60, 0, 60, 50, 0, 0, -1,
    {117, 35, 86, 167, 32, 66}, 3, 1, 1, "Iadd9", "i", 0, 2},
-  // 7 FOLK ACOUSTIC
-  {"Folk", 96, 124, 16, 10, 0, 25,
-   {"I IV V I", "I V vi IV", "I IV I V", "I vi IV V", "I V IV I", 0, 0, 0},
+  // 7 FOLK: fiddle and harmonica over a strummed and picked steel guitar, upright bass on one and three, banjo rolls in the choruses
+  {"Folk", 92, 118, 16, 8, 0, 25,
+   {"I IV V I", "I V vi IV", "I IV I V", "I vi IV V", "I V IV I", "I IV vi V", 0, 0},
    {"i bVII bVI bVII", "i iv v i", "i bIII bVII iv", "iv bVII bIII i", 0, 0, 0, 0},
    SC_PMAJ, SC_PMIN,
-   {110, 73, 21, -1, -1}, {25, 24, -1, -1, -1}, {P_UPRIGHT, 32, -1, -1, -1}, {49, -1, -1, -1, -1}, {105, -1, -1, -1, -1}, {8, -1, -1, -1, -1},
-   X_THIRD, 0, {"r.......5.......", "r...5...r...5...", 0, 0, 0},
-   {{"x..x.xx.x..x.xx.", CM_STRUM}, {"x...x...x...x...", CM_STRUM}, {"x.x.x.x.x.x.x.x.", CM_ARP}, {0, 0}, {0, 0}},
-   {PB1, PB2}, {A_C, A_D | A_B | A_C | A_M, A_D | A_B | A_C | A_M | A_X | A_P},
+   {110, 22, 73, -1, -1}, {25, 24, -1, -1, -1}, {P_UPRIGHT, 32, -1, -1, -1}, {21, -1, -1, -1, -1}, {105, -1, -1, -1, -1}, {8, -1, -1, -1, -1},
+   X_ROLL, 0, {"r.......5.......", "r...5...r...5...", "r.......5...r.5.", 0, 0},
+   {{"B...x.u.B...x.u.", CM_BOOM}, {"x..x.xx.x..x.xx.", CM_STRUM}, {"B.p.p.p.B.p.p.p.", CM_BOOM}, {0, 0}, {0, 0}},
+   {FK1, FK2}, {A_C, A_D | A_B | A_C | A_M | A_P, A_D | A_B | A_C | A_M | A_X | A_P},
    {"I4 A8 B8 A8 B8 C8 A8 B8 O4", "I4 A8 A8 B8 A8 C8 B8 O4", 0, 0},
-   56, 62, 86, 86, 50, 70, 28, 55, 14, 0, 40, 1, 24, 18, 0, 0, 0,
-   {104, 38, 54, 85, 26, 160}, 10, 1, 0, "I", "i", 0},
-  // 8 REGGAE
-  {"Reggae", 68, 84, 16, 12, 10, 25,
-   {"I IV I V", "I vi IV V", "vi IV I V", 0, 0, 0, 0, 0},
-   {"i bVII bVI bVII", "i iv bVII bVI", "i bIII iv i", 0, 0, 0, 0, 0},
-   SC_MAJ, SC_MIN,
-   {22, 73, 11, -1, -1}, {27, 16, -1, -1, -1}, {P_JBASS, 33, 34, -1, -1}, {16, -1, -1, -1, -1}, {73, -1, -1, -1, -1}, {0, 8, -1, -1, -1},
-   X_NONE, 0, {"r.....r.r.....5.", "r..r..5.r.....r.", 0, 0, 0},
-   {{"..x...x...x...x.", CM_BLOCK}, {"..x...x...x...x.", CM_STRUM}, {0, 0}, {0, 0}, {0, 0}},
-   {RG1, RG2}, {A_C, A_D | A_B | A_C | A_M, A_D | A_B | A_C | A_M | A_P},
+   60, 62, 86, 94, 50, 70, 28, 55, 11, 0, 40, 1, 24, 18, 0, 0, 0,
+   {100, 44, 40, 62, 30, 150}, 8, 1, 0, "I", "i", 0, 0,
+   88, 8, 0, 1, 0},
+  // 8 REGGAE: one drop, a short offbeat skank, an organ bubble, a deep round bass with space around it, melodica-like lead
+  {"Reggae", 68, 82, 16, 12, 10, 30,
+   {"I IV I V", "I vi IV V", "vi IV I V", "I IV V IV", "I V vi IV", 0, 0, 0},
+   {"i bVII bVI bVII", "i iv bVII bVI", "i bIII iv i", "i iv i bVII", 0, 0, 0, 0},
+   SC_PMAJ, SC_PMIN,
+   {22, 65, 56, -1, -1}, {27, 27, 4, -1, -1}, {P_JBASS, 33, 34, -1, -1}, {16, -1, -1, -1, -1}, {16, -1, -1, -1, -1}, {0, 8, -1, -1, -1},
+   X_STAB, 0, {"r.....r.r.....5.", "r..r..5.r.....r.", "r.....5.8...r.5.", "r...r.....5.r.b.", 0},
+   {{"..x...x...x...x.", CM_STAB}, {"..x...x...x...x.", CM_STAB}, {0, 0}, {0, 0}, {0, 0}},
+   {RG1, RG2}, {A_C | A_D, A_D | A_B | A_C | A_M, A_D | A_B | A_C | A_M | A_X},
    {"I4 A8 B8 A8 B8 C8 B8 O4", "I4 A8 A8 B8 A8 B8 O4", 0, 0},
-   40, 62, 86, 78, 52, 68, 30, 55, 14, 0, 25, 0, 28, 20, 55, 0, 0,
-   {140, 29, 44, 186, 23, 50}, 0, 1, 0, "I", "i", 0},
+   36, 62, 84, 74, 57, 74, 28, 55, 9, 0, 25, 0, 30, 22, 58, 0, 0,
+   {140, 58, 44, 114, 23, 36}, 0, 1, 0, "I", "i", 0, 0,
+   98, 7, 9, 2, "..x...xx..x...xx"},
   // 9 SYNTHWAVE
   {"Synthwave", 96, 118, 16, 0, 0, 65,
    {"vi IV I V", "I iii IV V", "I V vi IV", 0, 0, 0, 0, 0},
@@ -188,18 +190,19 @@ static const StyleDef STYLES[] = {
    {"I4 A16 B16 A16 B16 C16 B16 O4", "I4 A16 A16 B16 C16 B16 O4", 0, 0},
    45, 66, 94, 92, 50, 70, 30, 55, 8, 0, 40, 0, 45, 35, 0, 0, 0,
    {60, 31, 45, 106, 34, 100}, 0, 1, 0, "I", "i", 0, 2},
-  // 12 FUNK
+  // 12 FUNK: muted-guitar chops with scratches between, a choppy slap bass with ghost notes, horn stabs, staccato riffs
   {"Funk", 96, 112, 16, 0, 20, 70,
-   {"I9 I9 IV9 IV9", "I7 I7 IV7 IV7 I7 I7 V7 IV7", "I9 IV9 I9 V7", 0, 0, 0, 0, 0},
-   {"i7 i7 iv7 iv7", "i9 iv9 i9 V7", "i7 bVII7 i7 iv7", "i7 iv7 i7 V7", 0, 0, 0, 0},
+   {"I9 I9 IV9 IV9", "I7 I7 IV7 IV7 I7 I7 V7 IV7", "I9 IV9 I9 V7", "I9 I9 I9 IV9", 0, 0, 0, 0},
+   {"i7 i7 iv7 iv7", "i9 iv9 i9 V7", "i7 bVII7 i7 iv7", "i7 iv7 i7 V7", "i7 i7 i7 iv7", 0, 0, 0},
    SC_MIX, SC_DOR,
-   {65, 56, 66, -1, -1}, {27, 4, 16, -1, -1}, {P_JBASS, P_JBASS, 36, 34, -1}, {16, -1, -1, -1, -1}, {61, -1, -1, -1, -1}, {0, 16, -1, -1, -1},
-   X_NONE, 0, {"r..r..r.r..r.5..", "r.r.r..8r..r.5..", 0, 0, 0},
-   {{"x.x..x.x..x.x...", CM_BLOCK}, {"x..x.x..x..x.x..", CM_BLOCK}, {0, 0}, {0, 0}, {0, 0}},
-   {FN1, FN2}, {A_C | A_B, A_D | A_B | A_C | A_M, A_D | A_B | A_C | A_M},
+   {65, 56, 66, -1, -1}, {28, 7, 27, -1, -1}, {P_JBASS, 36, 37, -1, -1}, {16, -1, -1, -1, -1}, {61, -1, -1, -1, -1}, {0, 16, -1, -1, -1},
+   X_STAB, 0, {"r..r..r.r..r.5..", "r.gr..8.r.gr..5b", "r..rg.r.r.g.5.r.", "r.r.g.r.r..8..rb", 0},
+   {{"x..o.x.ox..o.x.o", CM_STAB}, {"XoxoXo.oXoxo.oXo", CM_STAB}, {"x.ox..oxx.ox..o.", CM_STAB}, {0, 0}, {0, 0}},
+   {FN1, FN2}, {A_C | A_B, A_D | A_B | A_C | A_M | A_X, A_D | A_B | A_C | A_M | A_X | A_P},
    {"I4 A8 B8 A8 B8 C8 B8 O4", "I4 A8 A8 B8 A8 B8 O4", 0, 0},
-   50, 60, 86, 70, 50, 70, 30, 55, 8, 0, 60, 1, 18, 15, 10, 0, 0,
-   {55, 42, 35, 112, 40, 50}, 8, 1, 0, "I9", "i7", 1},
+   50, 60, 86, 56, 52, 72, 30, 55, 7, 4, 60, 1, 16, 14, 8, 0, 0,
+   {62, 68, 54, 112, 30, 60}, 8, 0, 0, "I9", "i7", 1, 0,
+   66, 2, 5, 0, "x......x.x....x."},
   // 13 POP BRIGHT
   {"Pop", 100, 124, 16, 0, 0, 35,
    {"I V vi IV", "vi IV I V", "I vi IV V", "IV I V vi", 0, 0, 0, 0},

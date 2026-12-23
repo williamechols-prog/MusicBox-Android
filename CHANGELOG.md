@@ -1,0 +1,43 @@
+# Changelog
+
+## 4.3.0
+- Back and forward are now **tracks**. Back returns to the previous song (or the start of this one), forward plays the next. A song stays in its genre; the genre keys choose the genre.
+- New song, Auto and Lock keys removed.
+- **Presets:** four keys, each with up to six genres (Studio or Retro Synth), played in order or at random. Tap to start, tap again to stop, hold two seconds to choose the genres and the order mode. They also decide what plays when a song ends.
+- The notification and lock screen get previous and next track.
+- The display-look keys are centered and the "Display" label is gone.
+- Fuller sound overall (more low end). Funk gains an organ bed, earlier horn stabs and a punchier bass. Folk gains a soft accordion pad and longer bass and fiddle notes, so it flows.
+
+## 4.2.0
+- Folk, Reggae and Funk rebuilt to sound like their genres.
+- **Folk:** five-string open-position guitar with boom-chick, campfire strum and fingerpicked patterns; short plucked upright bass on one and three; fiddle or harmonica lead; banjo rolls in the choruses; a quieter kit (kick, shaker, rim, tambourine). The string pad is gone.
+- **Reggae:** one-drop kick and rim on beat three, a rockers groove in the choruses, a short offbeat guitar skank (it was a long organ chord), an organ bubble, a deep round bass with space, melodica-style lead, a lazy pocket and dub echo.
+- **Funk:** muted-guitar and clavinet chops with scratches between the hits, a choppy bass with ghost notes and octave pops, horn stabs that answer the melody, staccato riffs that repeat notes, tighter drums.
+- New engine pieces: short stab chords, boom-chick guitar, horn and banjo layers, bass note gate and ghost notes, per-style voicing.
+
+## 4.1.0
+- Notes now ring and join: automatic sustain pedal for piano-type chords, legato on melodies, basses, strings, brass and pads, overlapping sustained chords.
+- Minimum release (and attack, for bowed strings, brass and pads) for every General MIDI instrument family, so notes fade out instead of being cut.
+- Retro Synth envelopes retuned.
+- Funk, Reggae, Celtic, Arcade and BPM keep short staccato chords on purpose.
+
+## 4.0.0 — Sonorine
+- Renamed from Chiptune Box to Sonorine. The package id stays `app.chiptunebox`, so it installs over the old app.
+- Two modes from one composer: **Studio** (20 styles, sampled instruments) and **Retro Synth** (8 styles, built-in synthesizer). Same song code, same notes.
+- New styles: Arcade, Ambient, Night Drive, Classical, Deep Drone, BPM, Random. Bossa Nova removed. The old chip engine removed.
+- New screen: carbon fibre, brushed steel, brass and wood, four display looks, everything on one screen, LED progress bar. Volume slider removed.
+- Song codes are now version 2 (style, mode, 31-bit seed). Older codes and saved songs no longer work.
+- Build workflow installs FFmpeg and can publish a GitHub Release from a version tag.
+
+## 3.0.0
+- Premium sampled bank: Salamander Grand Piano V3, Karoryfer upright and electric basses.
+- More human performance: per-style timing, dynamics, chorus builds, ghost notes, fills, chord anticipations, melodic scoops, richer chords.
+
+## 2.1.0
+- Instant key highlight, sound stage dialog (width, space, tone).
+
+## 2.0.0
+- Studio styles: a note composer with real sampled instruments (GeneralUser GS) and a mastering chain. MIDI export.
+
+## 1.0.0
+- Chiptune Box for Android: 15 chip-synth styles, background player, save, share and WAV export.
