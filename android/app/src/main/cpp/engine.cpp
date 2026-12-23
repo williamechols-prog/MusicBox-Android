@@ -70,10 +70,27 @@ void cb_set_volume(int inst, int v) {
   int i = inst & 1; std::lock_guard<std::mutex> g(gLock[i]);
   DISPATCH(i, eSetVolume(v)); st_set_volume(i, v);
 }
+static int gWidth[2] = {100, 100};
+void cb_set_stage(int inst, int width, int space, int tone) {
+  int i = inst & 1; std::lock_guard<std::mutex> g(gLock[i]);
+  gWidth[i] = width < 0 ? 0 : (width > 200 ? 200 : width);
+  st_set_stage(i, width, space, tone);
+}
 void cb_render(int inst, int16_t *out, int frames) {
   int i = inst & 1; std::lock_guard<std::mutex> g(gLock[i]);
   Switch &sw = gSw[i];
-  if (gFam[i]) st_render(i, out, frames); else DISPATCH(i, eRender(out, frames));
+  if (gFam[i]) st_render(i, out, frames); else {
+    DISPATCH(i, eRender(out, frames));
+    if (gWidth[i] != 100) {   // chip songs: width only, by scaling the side signal
+      float w = gWidth[i] / 100.0f, sg = w <= 1.0f ? w : 1.0f + (w - 1.0f) * 0.6f;
+      for (int k = 0; k < frames; k++) {
+        float l = out[2 * k], r = out[2 * k + 1], m = 0.5f * (l + r), s2 = 0.5f * (l - r) * sg;
+        float a = m + s2, b = m - s2;
+        out[2 * k] = (int16_t)(a > 32767 ? 32767 : (a < -32768 ? -32768 : a));
+        out[2 * k + 1] = (int16_t)(b > 32767 ? 32767 : (b < -32768 ? -32768 : b));
+      }
+    }
+  }
   if (sw.pending) {
     for (int k = 0; k < frames; k++) {
       float gain = sw.ramp > 0 ? (float)sw.ramp / RAMP : 0.0f;

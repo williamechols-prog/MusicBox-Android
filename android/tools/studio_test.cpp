@@ -14,6 +14,7 @@ int main(int argc, char **argv) {
   int style = atoi(argv[1]); uint32_t seed = (uint32_t)atoll(argv[2]); int secs = atoi(argv[3]); int vol = argc > 5 ? atoi(argv[5]) : 128;
   if (!st_load_font("/home/claude/assets/GeneralUser-GS.sf2")) { puts("font load failed"); return 2; }
   st_init(0); st_set_volume(0, vol);
+  if (getenv("STAGE")) { int w = 100, sp = 100, tn = 0; sscanf(getenv("STAGE"), "%d,%d,%d", &w, &sp, &tn); st_set_stage(0, w, sp, tn); }
   int full = st_song_seconds(style, seed);
   if (secs <= 0) secs = full;
   st_start(0, style, seed, false);

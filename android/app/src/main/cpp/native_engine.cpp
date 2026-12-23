@@ -22,6 +22,10 @@ JNIEXPORT void JNICALL Java_app_chiptunebox_Native_nSetVolume(JNIEnv *, jclass, 
   cb_set_volume(inst, v);
 }
 
+JNIEXPORT void JNICALL Java_app_chiptunebox_Native_nSetStage(JNIEnv *, jclass, jint inst, jint width, jint space, jint tone) {
+  cb_set_stage(inst, width, space, tone);
+}
+
 JNIEXPORT void JNICALL Java_app_chiptunebox_Native_nRender(JNIEnv *env, jclass, jint inst, jshortArray buf, jint frames) {
   if (frames <= 0 || env->GetArrayLength(buf) < frames * 2) return;
   jshort *p = env->GetShortArrayElements(buf, nullptr);

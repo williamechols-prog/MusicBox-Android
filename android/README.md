@@ -34,3 +34,5 @@ The sound bank is about 32 MB and is not in the zip. The GitHub Actions build do
 **Make MIDI** (Studio songs only) saves the song's notes as a MIDI file in Music/ChiptuneBox, so you can open it in any music app and change the instruments.
 
 **Status.** The C++ engine was tested on a PC (same code gives the same song, memory and undefined-behavior checks, no clipping, switching between families). The Java, Gradle and CMake layer has not been compiled yet, so the first Actions run may need a fix. How the Studio songs sound has only been checked with numbers, so tune it by ear.
+
+**Sound stage** (button under the song tools): Width (0 = mono, 100 = normal, up to 200 = wide), Space (room and echo) and Tone (darker or brighter). Width works on every style; Space and Tone are for the Studio styles. The settings are saved and are also used by Make WAV.

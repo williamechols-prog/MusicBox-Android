@@ -9,6 +9,7 @@ void st_start(int inst, int style, uint32_t seed, bool autoOn);
 void st_request(int inst, int style, uint32_t seed);
 void st_set_auto(int inst, bool on);
 void st_set_volume(int inst, int v);
+void st_set_stage(int inst, int width, int space, int tone);   // percent, percent, dB
 void st_render(int inst, int16_t *out, int frames);
 void st_info(int inst, int32_t *out8);         // style(local), seed, key, bpm, auto, layers, volume, changing
 const char *st_style_name(int i);

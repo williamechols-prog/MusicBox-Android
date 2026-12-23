@@ -178,6 +178,7 @@ public class PlayerService extends Service {
     private void ensureEngine() {
         if (sStarted) return;
         Native.nSetVolume(0, prefs.getInt("vol", 128));
+        Native.applyStage(prefs, 0);
         boolean auto = prefs.getBoolean("auto", true);
         boolean studioOk = FontStore.ensure(getApplicationContext());
         int style = prefs.getInt("style", studioOk ? Native.CHIP_STYLES + rnd.nextInt(Native.nStyleCount() - Native.CHIP_STYLES) : rnd.nextInt(Native.CHIP_STYLES));

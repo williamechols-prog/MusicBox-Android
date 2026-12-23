@@ -190,6 +190,9 @@ public class MainActivity extends Activity {
         tools2.addView(load, lp(0, -2, 1, 0, 0, 6, 0));
         tools2.addView(midi, lp(0, -2, 1, 0, 0, 0, 0));
         root.addView(tools2, lp(-1, -2, 0, 0, 0, 0, 8));
+        TextView soundBtn = button("Sound stage: width, space, tone", false);
+        root.addView(soundBtn, lp(-1, -2, 0, 0, 0, 0, 8));
+        soundBtn.setOnClickListener(v -> showSoundStage());
 
         // actions
         btnPlay.setOnClickListener(v -> { askNotificationPermission(); PlayerService.cmd(this, PlayerService.A_TOGGLE); });
@@ -240,7 +243,7 @@ public class MainActivity extends Activity {
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             refresh();
-            handler.postDelayed(this, 400);
+            handler.postDelayed(this, 250);
         }
     };
 
@@ -268,12 +271,21 @@ public class MainActivity extends Activity {
 
     private boolean styleAvailable(int style) { return style < Native.CHIP_STYLES || Native.nFontReady(); }
 
+    private int pendingStyle = -1;
+    private long pendingUntil = 0;
+
+    private void showPending(int style) {   // light the chip the moment it is touched, before the song change finishes
+        pendingStyle = style; pendingUntil = android.os.SystemClock.uptimeMillis() + 6000;
+        refresh();
+    }
+
     private void pickStyle(int style) {
         if (!styleAvailable(style)) {
             toast(FontStore.isMissing() ? "This build has no sound bank, so only the Chip styles work"
                                         : "The sound bank is still loading. Try again in a moment");
             return;
         }
+        showPending(style);
         PlayerService.cmdStyle(this, style);
     }
 
@@ -287,7 +299,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < n; i++) if (order[i] == cur) pos = i;
         for (int t = 0; t < n; t++) {
             pos = (pos + dir + n) % n;
-            if (styleAvailable(order[pos])) { PlayerService.cmdStyle(this, order[pos]); return; }
+            if (styleAvailable(order[pos])) { showPending(order[pos]); PlayerService.cmdStyle(this, order[pos]); return; }
         }
     }
 
@@ -306,6 +318,10 @@ public class MainActivity extends Activity {
         boolean started = PlayerService.sStarted;
         int[] info = Native.nInfo(0);
         int style = started ? info[0] : prefs.getInt("style", 0);
+        if (pendingStyle >= 0) {
+            if ((started && info[0] == pendingStyle) || android.os.SystemClock.uptimeMillis() > pendingUntil) pendingStyle = -1;
+            else style = pendingStyle;
+        }
         boolean auto = started ? info[4] == 1 : prefs.getBoolean("auto", true);
         tvStyle.setText(Native.nStyleName(style));
         tvKey.setText(started ? "Key of " + SongCode.keyName(info[2]) + "   \u00b7   " + info[3] + " bpm" : "Press play to start");
@@ -321,6 +337,47 @@ public class MainActivity extends Activity {
         chipAuto.setBackground(round(auto ? TEAL : CARD, auto ? 0 : EDGE, 12));
         chipAuto.setTextColor(auto ? DARK : TEXT);
         chipAuto.setText(auto ? "Auto: on" : "Auto: off");
+    }
+
+    private void showSoundStage() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), dp(4));
+        addStageSlider(box, "Width", "st_w", 200, 100, "Narrow = mono, 100 = normal, high = wide separation");
+        addStageSlider(box, "Space", "st_s", 200, 100, "How much room and echo surrounds the music");
+        addStageSlider(box, "Tone", "st_t", 12, 6, "Darker to brighter (the middle is neutral)");
+        TextView note = label("Width works on every style. Space and Tone work on the Studio styles.", 12, MUTED, false);
+        box.addView(note, lp(-2, -2, 0, 0, 6, 0, 0));
+        new AlertDialog.Builder(this, DIALOG).setTitle("Sound stage").setView(box)
+                .setPositiveButton("Done", null)
+                .setNeutralButton("Reset", (d, w) -> {
+                    prefs.edit().putInt("st_w", 100).putInt("st_s", 100).putInt("st_t", 6).apply();
+                    Native.applyStage(prefs, 0);
+                    toast("Sound stage reset");
+                }).show();
+    }
+
+    private void addStageSlider(LinearLayout box, String name, final String key, int max, int def, String hint) {
+        final TextView head = label("", 14, TEXT, true);
+        final int[] shown = {prefs.getInt(key, def)};
+        final boolean tone = key.equals("st_t");
+        final Runnable upd = () -> head.setText(name + "   " + (tone ? (shown[0] - 6 > 0 ? "+" : "") + (shown[0] - 6) + " dB" : shown[0] + " %"));
+        upd.run();
+        box.addView(head, lp(-2, -2, 0, 0, 12, 0, 0));
+        box.addView(label(hint, 12, MUTED, false), lp(-2, -2, 0, 0, 0, 0, 2));
+        SeekBar sb = new SeekBar(this);
+        sb.setMax(max); sb.setProgress(shown[0]);
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar b, int p, boolean fromUser) {
+                if (!fromUser) return;
+                shown[0] = p; upd.run();
+                prefs.edit().putInt(key, p).apply();
+                Native.applyStage(prefs, 0);
+            }
+            @Override public void onStartTrackingTouch(SeekBar b) { }
+            @Override public void onStopTrackingTouch(SeekBar b) { }
+        });
+        box.addView(sb, lp(-1, -2, 0, 0, 0, 0, 0));
     }
 
     private void askNotificationPermission() {
@@ -513,6 +570,7 @@ public class MainActivity extends Activity {
     private Uri writeWav(int style, int seed, int secs) throws IOException {
         Native.ensure();
         Native.nSetVolume(1, 170);
+        Native.applyStage(prefs, 1);
         Native.nStart(1, style, seed, false);
         String name = Native.nStyleName(style).replace(' ', '_') + "_" + SongCode.encode(style, seed) + ".wav";
         ContentValues cv = new ContentValues();

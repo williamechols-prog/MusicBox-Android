@@ -824,6 +824,7 @@ struct Studio {
   Biquad hp[NR]; Biquad tilt, warm, lowcut, pres, air;
   float wbuf[NR][1024]; int wpos = 0;
   Reverb *rv = nullptr; PingPong dly;
+  float stW = 1.0f, stSpace = 1.0f, stTone = 0.0f; float panW = -1.0f;   // soundstage: width, reverb/delay amount, treble in dB
   float env = 0; float revLevel = 0.2f, dlyLevel = 0.0f; float masterTrim = 1.0f; bool lofi = false;
   uint32_t noise = 12345;
   float roleGain[NR];
@@ -869,7 +870,7 @@ struct Studio {
       int prog = r == R_DRUM ? song.kit : song.prog[r];
       if (prog >= 0) tsf_channel_set_presetnumber(t[r], 0, prog, r == R_DRUM ? 1 : 0);
       tsf_channel_set_volume(t[r], 0, 1.0f);
-      tsf_channel_set_pan(t[r], 0, ROLE_PAN[r]);
+      tsf_channel_set_pan(t[r], 0, ROLE_PAN[r]); panW = -1.0f;
       for (int k = 0; k < 4; k++) tsf_render_float(t[r], bus[r], 512, 0);   // let the quick-released voices die so a song always starts clean
       hp[r].clear();
       if (ROLE_HP[r] > 0) hp[r].hp(ROLE_HP[r]); else hp[r].set(1, 0, 0, 1, 0, 0);
@@ -878,7 +879,7 @@ struct Studio {
     dly.init((int)(3.0f * song.stepSec * SR));
     revLevel = sd.rev / 100.0f * 0.8f; dlyLevel = sd.dly / 100.0f * 0.8f;
     lofi = sd.lofi != 0;
-    tilt.hshelf(9000.0f, 2.0f + (float)sd.tilt - (sd.lofi ? 5.0f : 0.0f));
+    tilt.hshelf(9000.0f, 2.0f + (float)sd.tilt - (sd.lofi ? 5.0f : 0.0f) + stTone);
     pres.hshelf(3200.0f, sd.lofi ? 1.0f : 3.5f);
     warm.lshelf(200.0f, -2.5f);
     memset(wbuf, 0, sizeof(wbuf)); wpos = 0; pres.clear(); air.clear();
@@ -916,6 +917,15 @@ struct Studio {
     for (int r = 0; r < NR; r++) {
       if (t[r]) tsf_render_float(t[r], bus[r], n, 0); else memset(bus[r], 0, sizeof(float) * 2 * n);
     }
+    if (panW != stW) {   // width changed: re-spread the instruments across the stereo field
+      panW = stW;
+      for (int r = 0; r < NR; r++) if (t[r]) {
+        float p = 0.5f + (ROLE_PAN[r] - 0.5f) * stW; p = p < 0 ? 0 : (p > 1 ? 1 : p);
+        tsf_channel_set_pan(t[r], 0, p);
+      }
+    }
+    const float sideG = stW <= 1.0f ? stW : 1.0f + (stW - 1.0f) * 0.6f;
+    const float revL = revLevel * stSpace, dlyL = dlyLevel * stSpace;
     float volLin = vol / 255.0f; float g = powf(volLin, 1.45f) * 2.4f * masterTrim;
     for (int i = 0; i < n; i++) {
       float L = 0, R = 0, send = 0, dsend = 0;
@@ -924,7 +934,7 @@ struct Studio {
         float l = bus[r][2 * i] * rg, rr = bus[r][2 * i + 1] * rg;
         if (ROLE_WIDE[r] > 0) {   // pseudo-stereo: delayed mid goes in with opposite signs left and right
           float mid = 0.5f * (l + rr); wbuf[r][wpos] = mid;
-          float sd2 = wbuf[r][(wpos - ROLE_WDLY[r]) & 1023] * ROLE_WIDE[r];
+          float sd2 = wbuf[r][(wpos - ROLE_WDLY[r]) & 1023] * ROLE_WIDE[r] * stW;
           l += sd2; rr -= sd2;
         }
         if (ROLE_HP[r] > 0) { l = hp[r].run(l, 0); rr = hp[r].run(rr, 1); }
@@ -936,7 +946,7 @@ struct Studio {
       wpos = (wpos + 1) & 1023;
       float wl, wr; rv->process(send, wl, wr);
       float dl, dr; dly.process(dsend, dl, dr);
-      L += wl * revLevel + dl * dlyLevel; R += wr * revLevel + dr * dlyLevel;
+      L += wl * revL + dl * dlyL; R += wr * revL + dr * dlyL;
       // master tone
       L = tilt.run(pres.run(warm.run(lowcut.run(L, 0), 0), 0), 0); R = tilt.run(pres.run(warm.run(lowcut.run(R, 1), 1), 1), 1);
       if (lofi) {
@@ -945,6 +955,7 @@ struct Studio {
         float crack = ((noise & 0x3FFFF) < 14) ? ((noise >> 20) & 1 ? 0.05f : -0.05f) : 0.0f;
         L += nz * 0.0015f + crack; R += nz * 0.0015f - crack * 0.6f;
       }
+      { float m = 0.5f * (L + R), sd3 = 0.5f * (L - R) * sideG; L = m + sd3; R = m - sd3; }   // width
       // bus compressor (ratio 2:1 on the louder channel)
       float lvl = fmaxf(fabsf(L), fabsf(R));
       env += (lvl > env ? 0.002f : 0.00012f) * (lvl - env);
@@ -1015,6 +1026,17 @@ void st_request(int inst, int style, uint32_t seed) {
   s->fadeDir = -1;
 }
 void st_set_auto(int inst, bool on) { S_(inst)->autoOn = on; }
+void st_set_stage(int inst, int width, int space, int tone) {
+  Studio *s = S_(inst);
+  s->stW = (width < 0 ? 0 : (width > 200 ? 200 : width)) / 100.0f;
+  s->stSpace = (space < 0 ? 0 : (space > 200 ? 200 : space)) / 100.0f;
+  float t = (float)(tone < -6 ? -6 : (tone > 6 ? 6 : tone));
+  if (t != s->stTone) {
+    s->stTone = t;
+    const StyleDef &sd = studio_styles(nullptr)[s->curStyle];
+    s->tilt.hshelf(9000.0f, 2.0f + (float)sd.tilt - (sd.lofi ? 5.0f : 0.0f) + t);
+  }
+}
 void st_set_volume(int inst, int v) { S_(inst)->vol = v < 0 ? 0 : (v > 255 ? 255 : v); }
 void st_render(int inst, int16_t *out, int frames) { S_(inst)->render(out, frames); }
 void st_info(int inst, int32_t *o) {

@@ -15,6 +15,7 @@ final class Native {
     static native void nRequest(int inst, int style, int seed);
     static native void nSetAuto(int inst, boolean on);
     static native void nSetVolume(int inst, int v);
+    static native void nSetStage(int inst, int width, int space, int tone);
     static native void nRender(int inst, short[] buf, int frames);
     /** style, seed, key (0..11), bpm, auto (0/1), layers, volume, changing (0/1) */
     static native int[] nInfo(int inst);
@@ -32,4 +33,9 @@ final class Native {
     static final int CHIP_STYLES = 15;
 
     private Native() {}
+
+    /** Pushes the saved Sound stage settings (width %, space %, tone as 0..12 around 6) into an engine copy. */
+    static void applyStage(android.content.SharedPreferences p, int inst) {
+        nSetStage(inst, p.getInt("st_w", 100), p.getInt("st_s", 100), p.getInt("st_t", 6) - 6);
+    }
 }
