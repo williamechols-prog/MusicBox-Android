@@ -1,4 +1,3 @@
-# Chiptune Box for Android
 
 The generative chiptune engine from the desk box, as a phone app. 15 styles, background playback with a
 lock-screen/notification player, save / share / export songs.
