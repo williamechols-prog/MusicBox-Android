@@ -199,8 +199,8 @@ public class PlayerService extends Service {
         Native.applyStage(prefs, 0);
         boolean studioOk = FontStore.ensure(getApplicationContext());
         Native.migrate(prefs);
-        int style = prefs.getInt("style", studioOk ? rnd.nextInt(Native.STUDIO_COUNT) : (Native.RETRO | Native.RETRO_IDS[rnd.nextInt(Native.RETRO_IDS.length)]));
-        if ((style & 31) >= Native.STUDIO_COUNT) style = 0;
+        int style = prefs.getInt("style", studioOk ? Native.STUDIO_IDS[rnd.nextInt(Native.STUDIO_IDS.length)] : (Native.RETRO | Native.RETRO_IDS[rnd.nextInt(Native.RETRO_IDS.length)]));
+        if (!Native.valid(style)) style = 0;
         if (Native.isRetro(style) && !Native.retroHas(style & 31)) style = Native.switchMode(style, true);
         if (!studioOk) style = Native.switchMode(style, true);
         int pre = Presets.active(prefs);

@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
     // controls
     private TextView btnPlay, segStudio, segRetro;
     private final TextView[] presetKeys = new TextView[Presets.COUNT];
-    private TextView[] styleKeys = new TextView[Native.STUDIO_COUNT];
+    private TextView[] styleKeys = new TextView[32];
     private LinearLayout gridBox;
     private boolean gridRetro;
     private volatile boolean exporting;
@@ -322,7 +322,7 @@ public class MainActivity extends Activity {
     private void editPreset(final int idx) {
         final String[] names = new String[Native.STUDIO_COUNT + Native.RETRO_IDS.length];
         final int[] ids = new int[names.length];
-        for (int i = 0; i < Native.STUDIO_COUNT; i++) { names[i] = Native.nStyleName(i); ids[i] = i; }
+        for (int i = 0; i < Native.STUDIO_COUNT; i++) { ids[i] = Native.STUDIO_IDS[i]; names[i] = Native.nStyleName(ids[i]); }
         for (int i = 0; i < Native.RETRO_IDS.length; i++) {
             int n = Native.STUDIO_COUNT + i;
             ids[n] = Native.RETRO_IDS[i] | Native.RETRO;
@@ -388,7 +388,7 @@ public class MainActivity extends Activity {
         gridBox.removeAllViews();
         int[] ids;
         if (gridRetro) ids = Native.RETRO_IDS;
-        else { ids = new int[Native.STUDIO_COUNT]; for (int i = 0; i < ids.length; i++) ids[i] = i; }
+        else ids = Native.STUDIO_IDS;
         for (int i = 0; i < styleKeys.length; i++) styleKeys[i] = null;
         int rows = (ids.length + 3) / 4;
         for (int rIdx = 0; rIdx < rows; rIdx++) {
@@ -543,7 +543,7 @@ public class MainActivity extends Activity {
     private int currentStyle() {
         if (PlayerService.sStarted) return Native.nInfo(0)[0];
         int s = prefs.getInt("style", 0);
-        if ((s & 31) >= Native.STUDIO_COUNT) s = 0;
+        if (!Native.valid(s)) s = 0;
         return s;
     }
 
@@ -646,7 +646,7 @@ public class MainActivity extends Activity {
         if (intent == null || intent.getData() == null) return;
         Uri d = intent.getData();
         if (!"chiptunebox".equals(d.getScheme()) && !"sonorine".equals(d.getScheme())) return;
-        int[] r = SongCode.decode(d.toString(), Native.STUDIO_COUNT);
+        int[] r = SongCode.decode(d.toString(), 21);
         if (r == null) { toast("That song code is not valid"); return; }
         PlayerService.cmdRecipe(this, r[0], r[1]);
     }
@@ -701,7 +701,7 @@ public class MainActivity extends Activity {
         AlertDialog dlg = new AlertDialog.Builder(this, DIALOG)
                 .setTitle("My songs  (hold one to delete it)")
                 .setItems(names, (d, which) -> {
-                    int[] r = SongCode.decode(list.get(which)[0], Native.STUDIO_COUNT);
+                    int[] r = SongCode.decode(list.get(which)[0], 21);
                     if (r != null) { askNotificationPermission(); PlayerService.cmdRecipe(this, r[0], r[1]); }
                 })
                 .setNegativeButton("Close", null)
@@ -733,7 +733,7 @@ public class MainActivity extends Activity {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             ClipData cd = cm.getPrimaryClip();
             if (cd != null && cd.getItemCount() > 0 && cd.getItemAt(0).getText() != null) {
-                int[] r = SongCode.decode(cd.getItemAt(0).getText().toString(), Native.STUDIO_COUNT);
+                int[] r = SongCode.decode(cd.getItemAt(0).getText().toString(), 21);
                 if (r != null) in.setText(SongCode.encode(r[0], r[1]));
             }
         } catch (RuntimeException ignored) { }
@@ -741,7 +741,7 @@ public class MainActivity extends Activity {
                 .setMessage("Type or paste a code, or a whole shared message.")
                 .setView(in)
                 .setPositiveButton("Play", (d, w) -> {
-                    int[] r = SongCode.decode(in.getText().toString(), Native.STUDIO_COUNT);
+                    int[] r = SongCode.decode(in.getText().toString(), 21);
                     if (r == null) toast("That is not a valid song code");
                     else { askNotificationPermission(); PlayerService.cmdRecipe(this, r[0], r[1]); }
                 })

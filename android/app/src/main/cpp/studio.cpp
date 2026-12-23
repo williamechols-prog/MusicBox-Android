@@ -129,7 +129,7 @@ struct Song {
   std::vector<Chord> ch[2];
   std::vector<int> tonicOf, secOf;
   std::vector<Nt> notes;
-  int prog[NR] = {0, 0, 0, 0, 0, 0};
+  int prog[NR] = {0, 0, 0, 0, 0, 0, -1, -1};
   int kit = 0;
   float endSec = 0;
   uint32_t seed = 0;
@@ -158,18 +158,19 @@ struct Composer {
     return sg->barT[bar] + (g - bar * S) * sg->barLen[bar] / S;
   }
   float jit(int role) {
-    static const float sc[NR] = {0.35f, 0.5f, 0.7f, 0.8f, 0.2f, 0.6f};
+    static const float sc[NR] = {0.35f, 0.5f, 0.7f, 0.8f, 0.2f, 0.6f, 0.7f, 0.6f};
     return sd->humMs / 1000.0f * sc[role] * (rng.f() + rng.f() - 1.0f);
   }
   // Where each role sits against the beat, in ms (positive = behind), per style: the "pocket".
   float pocket(int role) const {
-    static const int P[19][NR] = {   // drums bass chord mel pad x
+    static const int P[21][6] = {   // drums bass chord mel pad x
       {0, 3, 9, 12, 0, 8},   {2, 6, 4, 14, 0, 8},   {0, 10, 10, 16, 6, 10}, {0, 6, 0, 10, 0, 8},  {0, 4, 0, 8, 0, 6},
       {0, 6, 0, 10, 0, 8},   {0, 4, 3, 6, 0, 4},    {0, 9, 8, 12, 0, 8},    {0, 0, 0, 0, 0, 0},   {0, 0, 0, 2, 0, 2},
       {0, 2, 0, 5, 0, 4},    {0, -3, -2, 4, 0, 2},  {0, 0, 0, 2, 0, 2},
-      {0, 0, 0, 0, 0, 0},    {0, 4, 0, 6, 0, 4},    {0, 0, 0, 3, 0, 2},     {0, 2, 0, 8, 0, 4},   {0, 3, 0, 4, 0, 3},   {0, 0, 0, 0, 0, 0}};
-    int st = feel < 0 ? 0 : (feel > 18 ? 18 : feel);
-    return P[st][role] / 1000.0f;
+      {0, 0, 0, 0, 0, 0},    {0, 4, 0, 6, 0, 4},    {0, 0, 0, 3, 0, 2},     {0, 2, 0, 8, 0, 4},   {0, 3, 0, 4, 0, 3},   {0, 0, 0, 0, 0, 0},
+      {0, 0, 0, 0, 0, 0},    {0, 6, 0, 10, 0, 8}};
+    int st = feel < 0 ? 0 : (feel > 20 ? 20 : feel);
+    return P[st][role < 6 ? role : R_CHORD] / 1000.0f;
   }
   int feel = 0;
   std::vector<float> barDyn;
@@ -529,6 +530,31 @@ struct Composer {
     }
   }
 
+  // ---- extra voices
+  void arpGuitarBar(int bar, int energy) {      // R_Y: a clean guitar picking the chord in eighths
+    float base = (float)bar * S; int tonic = sg->tonicOf[bar];
+    static const int ord[8] = {0, 2, 3, 4, 3, 2, 3, 1};
+    int vo[8]; int nv = 0; int half = -1;
+    for (int k = 0; k < 8; k++) {
+      int st = k * (S / 8); int h = st * 2 >= S ? 1 : 0;
+      if (h != half) { nv = guitarVoice(sg->ch[h][bar], tonic, vo); half = h; }
+      int idx = ord[k]; if (idx >= nv) idx = nv - 1;
+      put(R_Y, vo[idx], 44 + 8 * energy + (k % 4 == 0 ? 6 : 0), base + st, base + st + 4.5f);
+    }
+  }
+  void powerChordBar(int bar, int energy) {     // R_Z: distorted power chords (root, fifth, octave) held for the chord
+    float base = (float)bar * S; int tonic = sg->tonicOf[bar];
+    bool differs = memcmp(&sg->ch[0][bar], &sg->ch[1][bar], sizeof(Chord)) != 0;
+    static const int ofs[3] = {0, 7, 12};
+    for (int h = 0; h < 2; h++) {
+      if (h == 1 && !differs) break;
+      const Chord &c = sg->ch[h][bar];
+      float from = h * (S / 2), len = differs ? S / 2 : S;
+      int root = rootPitch(c, tonic, 40);
+      for (int k = 0; k < 3; k++) put(R_Z, root + ofs[k], 74 + 6 * energy, base + from, base + from + len * 0.97f, 0.006f * k);
+    }
+  }
+
   // ---- pad
   void padSpan(int bar0, int bar1, int energy) {   // chord pad over [bar0, bar1), merging identical neighbouring chords
     int slots = (bar1 - bar0) * 2, i = 0;
@@ -572,7 +598,7 @@ struct Composer {
     if (m.size() < 3) { m.clear(); m.push_back({0, 1, 0}); m.push_back({S / 2, 1, 1}); m.push_back({S, 1, -1}); m.push_back({S + S / 2, 1, 1}); }
     for (size_t i = 0; i < m.size(); i++) {
       int next = i + 1 < m.size() ? m[i + 1].step : 2 * S;
-      int len = next - m[i].step; int cap = (w[m[i].step % S] >= 4) ? 8 : 5; if (len > cap) len = cap;
+      int len = next - m[i].step; int cap = (w[m[i].step % S] >= 4) ? (feel == 20 ? 16 : 8) : (feel == 20 ? 8 : 5); if (len > cap) len = cap;
       m[i].len = len < 1 ? 1 : len;
     }
     // contour
@@ -697,7 +723,7 @@ struct Composer {
       char t = *p++; int n = atoi(p);
       while (*p && *p != ' ') p++;
       Sec s{}; s.type = t; s.bars = n;
-      s.energy = (t == 'A') ? 1 : (t == 'B') ? 2 : (t == 'C') ? 1 : 0;
+      s.energy = (t == 'A') ? 1 : (t == 'B') ? 2 : (t == 'C') ? (feel == 20 ? 2 : 1) : 0;      // Power Ballad: the bridge is the guitar solo, at full energy
       out.push_back(s);
     }
   }
@@ -726,9 +752,9 @@ struct Composer {
       int p = sg->prog[role]; if (p < 0) return C_TIGHT; fam = famOf(p);
     }
     switch (role) {
-      case R_CHORD: { static const bool hold[19] = {1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0}; if (!hold[feel < 0 ? 0 : (feel > 18 ? 18 : feel)]) return C_TIGHT;
+      case R_CHORD: { static const bool hold[21] = {1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1}; if (!hold[feel < 0 ? 0 : (feel > 20 ? 20 : feel)]) return C_TIGHT;
         return fam == 1 ? C_PEDAL : (fam == 6 || fam == 4 || fam == 3) ? C_SUSTAIN : C_TIGHT; }
-      case R_PAD: return C_SUSTAIN;
+      case R_PAD: case R_Y: case R_Z: return C_SUSTAIN;
       case R_BASS: return feel == 11 ? C_TIGHT : C_LEGATO;               // funk bass stays choppy
       case R_X: if (sd->xMode == X_STAB || sd->xMode == X_ROLL) return C_TIGHT; return (fam == 5) ? C_TIGHT : C_LEGATO;
       case R_MEL: if (feel == 11) return C_TIGHT; return (fam == 5) ? C_TIGHT : C_LEGATO;   // funk lines stay staccato
@@ -779,7 +805,7 @@ struct Composer {
   void compose(Song &song, int style, uint32_t seed, const StyleDef *defs) {
     seed &= 0x7FFFFFFFu; if (!seed) seed = 1;
     const int retroFlag = (style >> 5) & 1; style &= 31;
-    if (style >= STYLE_RANDOM + 1) style = 0;
+    if (style > STYLE_LAST) style = 0;
     song = Song(); sg = &song;
     song.sdp = studio_resolve(style, seed, &song.rsd, &feel); sd = song.sdp; S = sd->S;
     song.feel = feel; song.retro = retroFlag;
@@ -795,6 +821,10 @@ struct Composer {
     auto pick = [&](const int *a) { int n = 0; while (a[n] >= 0 && n < 5) n++; return n ? a[rng.r(n)] : -1; };
     song.prog[R_MEL] = pick(sd->melProg); song.prog[R_CHORD] = pick(sd->chProg); song.prog[R_BASS] = pick(sd->bassProg);
     song.prog[R_PAD] = pick(sd->padProg); song.prog[R_X] = pick(sd->xProg); song.kit = pick(sd->kit);
+    song.prog[R_Y] = -1; song.prog[R_Z] = -1;
+    { int any = sd->act[0] | sd->act[1] | sd->act[2];          // only styles that use the extra voices choose for them, so older songs are unchanged
+      if (any & A_Y) song.prog[R_Y] = pick(sd->yProg);
+      if (any & A_Z) song.prog[R_Z] = pick(sd->zProg); }
     walkMode = sd->walk == 2 ? rng.r(2) : sd->walk;
     int nComp = 0; while (nComp < 5 && sd->comp[nComp].pat) nComp++;
     cA = rng.r(nComp); cB = nComp > 1 ? (cA + 1 + rng.r(nComp - 1)) % nComp : cA; cC = rng.r(nComp); cI = cA;
@@ -894,6 +924,8 @@ struct Composer {
         if (acts & A_D) drumBar(b, s.energy, fillNow, true, b == s.bar0 && (s.type == 'B' || (s.type == 'A' && prevEnergy == 0)) && sd->crash != -1, build);
         if (acts & A_B) bassBar(b, s.energy, secEnd);
         if (acts & A_C) compBar(b, s.energy, compIdx);
+        if (acts & A_Y) arpGuitarBar(b, s.energy);
+        if (acts & A_Z) powerChordBar(b, s.energy);
       }
       if ((acts & A_M) && s.type != 'I' && s.type != 'O') genMelody(s);
       else if ((acts & A_M) && s.type == 'O') { /* outro: no new tune */ }
@@ -967,6 +999,8 @@ struct Composer {
       int vo[8]; int nv = voice(c, tonic, sd->chLo, sd->chHi, R_CHORD, vo, false);
       for (int k = 0; k < nv; k++) put(R_CHORD, vo[k], 66, g0, g1, 0.05f * k, true);
       put(R_BASS, rootPitch(c, tonic, sd->bassLo), 78, g0, g1, 0, true);
+      if (sd->act[2] & A_Z) { int root = rootPitch(c, tonic, 40); static const int ofs[3] = {0, 7, 12}; for (int k = 0; k < 3; k++) put(R_Z, root + ofs[k], 80, g0, g1, 0.01f * k, true); }
+      if (sd->act[1] & A_Y) { int gv[8]; int gn = guitarVoice(c, tonic, gv); for (int k = 0; k < gn; k++) put(R_Y, gv[k], 56, g0, g1, 0.05f * k, true); }
       if (sd->act[0] & A_P) { int pv[8]; int pn = voice(c, tonic, sd->padLo, sd->padLo + 17, R_PAD, pv, false); for (int k = 0; k < pn; k++) put(R_PAD, pv[k], 52, g0, g1 + S * 0.4f, 0, true); }
       if (sd->act[2] & A_M) {
         int tp = rootPitch(c, tonic, sd->melLo + 4); while (tp < sd->melLo + 5) tp += 12;
@@ -1077,11 +1111,11 @@ static int gmFallback(int prog) {   // what plays when the premium bank is absen
   switch (prog) { case 1000: return 0; case 1001: return 32; case 1002: return 33; default: return prog >= 1000 ? 0 : prog; }
 }
 static std::mutex gFontLock;
-static const float ROLE_PAN[NR] = {0.5f, 0.5f, 0.38f, 0.58f, 0.5f, 0.70f};
-static const float ROLE_WIDE[NR] = {0.12f, 0.0f, 0.42f, 0.26f, 0.55f, 0.45f};
-static const int ROLE_WDLY[NR] = {300, 0, 480, 590, 760, 400};   // samples (7..17 ms)
-static const float ROLE_SEND[NR] = {0.10f, 0.0f, 0.28f, 0.32f, 0.45f, 0.38f};
-static const float ROLE_HP[NR] = {40.0f, 0.0f, 110.0f, 160.0f, 120.0f, 200.0f};
+static const float ROLE_PAN[NR] = {0.5f, 0.5f, 0.38f, 0.58f, 0.5f, 0.70f, 0.30f, 0.62f};
+static const float ROLE_WIDE[NR] = {0.12f, 0.0f, 0.42f, 0.26f, 0.55f, 0.45f, 0.45f, 0.40f};
+static const int ROLE_WDLY[NR] = {300, 0, 480, 590, 760, 400, 520, 650};   // samples (7..17 ms)
+static const float ROLE_SEND[NR] = {0.10f, 0.0f, 0.28f, 0.32f, 0.45f, 0.38f, 0.32f, 0.22f};
+static const float ROLE_HP[NR] = {40.0f, 0.0f, 110.0f, 160.0f, 120.0f, 200.0f, 100.0f, 90.0f};
 static const int STYLE_COUNT_MAX = 32;
 // Retro level trims [voicing][role]; the sampled mix is the reference. Measured with tools/calib.py
 static const float RETRO_TRIM[3][NR] = {
@@ -1098,6 +1132,7 @@ struct Studio {
   Song song; std::vector<Ev> ev; size_t evi = 0; uint64_t pos = 0, endPos = 0;
   int curStyle = 0; int curRetro = 0; uint32_t curSeed = 1; bool autoOn = false; int vol = 128;
   int pool[6] = {0, 0, 0, 0, 0, 0}; int poolN = 0; bool poolRand = false;
+  uint32_t melOn = 0; int melHeld = 0;      // lead guitar: when the sounding note began (for its vibrato) and how many are held
   float fade = 0; int fadeDir = 1; bool haveSong = false;
   int reqStyle = -1; uint32_t reqSeed = 0;
   uint32_t ctlState = 2463534242u;
@@ -1146,14 +1181,15 @@ struct Studio {
     }
     std::stable_sort(ev.begin(), ev.end(), [](const Ev &a, const Ev &b) { return a.t != b.t ? a.t < b.t : (a.vel == 0 && b.vel != 0); });
     evi = 0; pos = 0; endPos = (uint64_t)(song.endSec * SR);
+    melOn = 0; melHeld = 0;
     alloc(); if (!retroOn) makeTsf();
-    static const float vols[NR] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    static const float vols[NR] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     for (int r = 0; r < NR; r++) {
       roleGain[r] = vols[r] * sd.vol[r] / 100.0f * 1.0f;
       if (retroOn) {
-        static const float RG[NR] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};   // retro level trims, set by measurement
+        static const float RG[NR] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};   // retro level trims, set by measurement
         roleGain[r] *= RG[r] * RETRO_TRIM[song.sdp->retro < 0 || song.sdp->retro > 2 ? 0 : song.sdp->retro][r];
-        rs[r].reset(sd.retro, r); rs[r].seed = 12345u + (uint32_t)r * 777u;
+        rs[r].reset(sd.retro, r < 6 ? r : R_CHORD); rs[r].seed = 12345u + (uint32_t)r * 777u;
         t[r] = nullptr;
         hp[r].clear();
         if (ROLE_HP[r] > 0) hp[r].hp(ROLE_HP[r]); else hp[r].set(1, 0, 0, 1, 0, 0);
@@ -1214,6 +1250,7 @@ struct Studio {
   void applyEvents() {
     while (evi < ev.size() && ev[evi].t <= pos) {
       const Ev &e = ev[evi++];
+      if (e.role == R_MEL) { if (e.vel) { melOn = e.t; melHeld++; } else if (melHeld > 0) melHeld--; }
       if (retroOn) { if (e.vel) rs[e.role].noteOn(e.key, e.vel); else rs[e.role].noteOff(e.key); continue; }
       if (!t[e.role]) continue;
       if (e.vel) tsf_channel_note_on(t[e.role], 0, e.key, e.vel / 127.0f);
@@ -1223,6 +1260,15 @@ struct Studio {
 
   void segment(int16_t *out, int n, float fstep) {
     const StyleDef &sd = *song.sdp;
+    if (!retroOn && sd.vib > 0 && melHeld > 0) {      // lead guitar: a slight scoop up into each note, then vibrato that grows as the note is held
+      float tt = pos > melOn ? (float)(pos - melOn) / SR : 0.0f;
+      float ramp = tt < 0.30f ? 0.0f : (tt > 0.80f ? 1.0f : (tt - 0.30f) / 0.50f);
+      float cents = sd.vib * ramp * sinf(6.2831853f * 5.3f * tt);
+      if (tt < 0.08f) cents -= 38.0f * (1.0f - tt / 0.08f);
+      int w = 8192 + (int)(cents / 200.0f * 8191.0f);
+      if (t[R_MEL]) tsf_channel_set_pitchwheel(t[R_MEL], 0, w);
+      if (t[R_X]) tsf_channel_set_pitchwheel(t[R_X], 0, w);
+    }
     for (int r = 0; r < NR; r++) {
       if (retroOn) rs[r].render(bus[r], n);
       else if (t[r]) tsf_render_float(t[r], bus[r], n, 0); else memset(bus[r], 0, sizeof(float) * 2 * n);
@@ -1436,7 +1482,7 @@ int st_midi(int style, uint32_t seed, uint8_t *out, int cap) {
     vlq(tr, 0); tr.push_back(0xFF); tr.push_back(0x2F); tr.push_back(0);
     file.insert(file.end(), "MTrk", "MTrk" + 4); be32(file, (uint32_t)tr.size()); file.insert(file.end(), tr.begin(), tr.end());
   }
-  static const int CH[NR] = {9, 1, 2, 3, 4, 5};
+  static const int CH[NR] = {9, 1, 2, 3, 4, 5, 6, 7};
   for (int r = 0; r < NR; r++) {
     struct E { uint32_t tk; uint8_t on, key, vel; };
     std::vector<E> es;

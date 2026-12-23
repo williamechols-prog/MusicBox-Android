@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.4.0
+- **New Studio style: Power Ballad**, in the slot Arcade used to hold. Arcade is now Retro Synth only; Power Ballad has no Retro version.
+  An 80s rock ballad: a slow half-time beat with a big snare, a clean guitar picking the chords under the verses, piano, a fingered bass, strings, an overdriven lead guitar that scoops up into long sustained notes and adds vibrato as it is held, a harmony guitar, and distorted power chords that come in for the choruses. The bridge is at full energy.
+- **Two new voices in the engine** (clean picking guitar and power-chord guitar), so a style can use eight instruments instead of six. Other styles are unchanged.
+- **Updates now install over the old app.** Every build is signed with the same key, so you no longer have to uninstall first. (One last uninstall is needed to switch from the old random key to the fixed one.)
+- Presets and saved songs that pointed at Studio Arcade are cleaned up automatically; the default electronic preset uses Arcade in Retro Synth.
+
 ## 4.3.0
 - Back and forward are now **tracks**. Back returns to the previous song (or the start of this one), forward plays the next. A song stays in its genre; the genre keys choose the genre.
 - New song, Auto and Lock keys removed.

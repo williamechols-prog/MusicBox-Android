@@ -36,10 +36,17 @@ final class Native {
     /** A style number is the Studio style id (0..19) plus RETRO (32) when Retro Synth should play it. */
     static final int RETRO = 32;
     static final int STUDIO_COUNT = 20;
+    /** The Studio styles in the order they appear on the keys. Arcade lives only in Retro Synth; Power Ballad (20) takes its place. */
+    static final int[] STUDIO_IDS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 14, 15, 16, 17, 18, 19};
     /** The styles that have a Retro Synth voicing, in the order they appear on the keys. */
     static final int[] RETRO_IDS = {13, 14, 15, 12, 16, 17, 18, 19};
 
     static boolean isRetro(int style) { return (style & RETRO) != 0; }
+
+    static boolean studioHas(int id) { for (int s : STUDIO_IDS) if (s == id) return true; return false; }
+
+    /** True when a style number names something the engine can play in that mode. */
+    static boolean valid(int style) { int id = style & 31; return isRetro(style) ? retroHas(id) : studioHas(id); }
 
     static boolean retroHas(int id) { for (int r : RETRO_IDS) if (r == id) return true; return false; }
 
@@ -47,7 +54,7 @@ final class Native {
     static int switchMode(int style, boolean toRetro) {
         int id = style & 31;
         if (toRetro) return (retroHas(id) ? id : RETRO_IDS[0]) | RETRO;
-        return id;
+        return studioHas(id) ? id : 8;     // Retro Arcade has no Studio twin: Synthwave is the closest
     }
 
     static int randomSeed(java.util.Random rnd) { return (rnd.nextInt() & 0x7FFFFFFF) | 1; }

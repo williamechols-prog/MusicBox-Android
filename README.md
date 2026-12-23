@@ -26,7 +26,7 @@
 | Jazz Trio | Blues Shuffle | Lo-Fi Beats | Piano Ballad |
 | Chamber Strings | Cinematic | Folk | Reggae |
 | Synthwave | Celtic | Waltz | Funk |
-| Pop | Arcade | Ambient | Night Drive |
+| Pop | Power Ballad | Ambient | Night Drive |
 | Classical | Deep Drone | BPM | Random |
 
 **Retro Synth (8):** Arcade, Ambient, Night Drive, Pop, Classical, Deep Drone, BPM, Random.

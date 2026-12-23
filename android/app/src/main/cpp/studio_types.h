@@ -2,8 +2,9 @@
 #pragma once
 #include <stdint.h>
 
-enum { R_DRUM = 0, R_BASS, R_CHORD, R_MEL, R_PAD, R_X, NR };
-enum { A_D = 1, A_B = 2, A_C = 4, A_M = 8, A_P = 16, A_X = 32 };
+// Y and Z are extra voices that only some styles use (Power Ballad: a clean picking guitar, and distorted power chords).
+enum { R_DRUM = 0, R_BASS, R_CHORD, R_MEL, R_PAD, R_X, R_Y, R_Z, NR };
+enum { A_D = 1, A_B = 2, A_C = 4, A_M = 8, A_P = 16, A_X = 32, A_Y = 64, A_Z = 128 };
 enum { CM_BLOCK = 0, CM_ARP, CM_ARPUD, CM_ALB, CM_STRUM, CM_SUS, CM_STAB, CM_BOOM };
 enum { SC_MAJ = 0, SC_MIN, SC_DOR, SC_MIX, SC_LYD, SC_PMAJ, SC_PMIN, SC_BLUES, SC_COUNT };
 // Programs 1000 and up address the premium bank (sampled piano and basses); without it they fall back to General MIDI.
@@ -46,11 +47,13 @@ struct StyleDef {
   int stabLen;                 // length of a CM_STAB chord, in tenths of a step
   int cv;                      // chord voicing: 0 close voicing, 1 guitar (five strings, open position), 2 top three notes (skank)
   const char *xpat;            // X_STAB pattern (16 characters, x = hit)
+  int yProg[5], zProg[5];      // programs for the extra voices (-1 ended)
+  int vib;                     // lead guitar vibrato depth in cents (0 = none); the lead also scoops up into each note
 };
 
 const StyleDef *studio_styles(int *count);
 // Resolves a style for one song. For every style except Random this is the table entry itself.
 // Random builds a one-off style from the seed by mixing parts of the others. feel is the style whose
 // playing habits (timing, fills) the song borrows.
-enum { STYLE_RANDOM = 19 };
+enum { STYLE_RANDOM = 19, STYLE_LAST = 20 };
 const StyleDef *studio_resolve(int style, uint32_t seed, StyleDef *scratch, int *feel);

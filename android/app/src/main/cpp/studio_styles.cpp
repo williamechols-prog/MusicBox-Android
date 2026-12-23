@@ -48,6 +48,9 @@ static const Lane FN2[] = {{KICK, "x..x..x..xx..x..", 92}, {SNAR, "....X..o.o.oX
 static const Lane PP1[] = {{KICK, "x.......x.......", 88}, {SNAR, "....x.......x...", 84}, {CHH, "x.x.x.x.x.x.x.x.", 56}, {0, 0, 0}};
 static const Lane PP2[] = {{KICK, "x..x....x.x.....", 94}, {SNAR, "....X.......X...", 92}, {CHH, "XoxoXoxoXoxoXoxo", 60}, {0, 0, 0}};
 
+static const Lane PW1[] = {{KICK, "x.......x.......", 72}, {SNAR, "....x.......x...", 80}, {CHH, "x.x.x.x.x.x.x.x.", 38}, {0, 0, 0}};
+static const Lane PW2[] = {{KICK, "x.....x.x.......", 90}, {SNAR, "....X.......X...", 96}, {CHH, "x.x.x.x.x.x.x.x.", 50}, {OHH, "..............x.", 44}, {0, 0, 0}};
+
 static const Lane AR1[] = {{KICK, "x...x...x...x...", 84}, {SNAR, "....x.......x...", 76}, {CHH, "x.x.x.x.x.x.x.x.", 46}, {0, 0, 0}};
 static const Lane AR2[] = {{KICK, "x..xx...x..xx...", 90}, {SNAR, "....x.......x..x", 82}, {CHH, "xxxxxxxxxxxxxxxx", 44}, {OHH, "..x...x...x...x.", 40}, {0, 0, 0}};
 static const Lane ND1[] = {{KICK, "x...x...x...x...", 86}, {SNAR, "....x.......x...", 78}, {CHH, "x.x.x.x.x.x.x.x.", 50}, {0, 0, 0}};
@@ -299,6 +302,20 @@ static const StyleDef STYLES[] = {
    {"I4 A8 B8 A8 B8 C8 B8 O4", 0, 0, 0},
    58, 64, 88, 90, 50, 70, 30, 55, 8, 0, 30, 0, 32, 20, 10, 0, 1,
    {44, 27, 72, 62, 34, 67}, 10, 1, 1, "I", "i", 1, 0},
+  // 20 POWER BALLAD (Studio only): piano and picked clean guitar, a singing overdriven lead with a harmony, power chords in the choruses, a big kit
+  {"Power Ballad", 62, 74, 16, 0, 0, 35,
+   {"I V vi IV", "vi IV I V", "I iii IV V", "I bVII IV I", "I V vi iii", 0, 0, 0},
+   {"i bVI bIII bVII", "i bVII bVI bVII", "i iv bVI V", "i bIII iv bVI", 0, 0, 0, 0},
+   SC_PMAJ, SC_PMIN,
+   {29, 30, -1, -1, -1}, {P_PIANO, P_PIANO, 4, -1, -1}, {33, P_JBASS, -1, -1, -1}, {50, 89, 49, -1, -1}, {29, 30, -1, -1, -1}, {16, -1, -1, -1, -1},
+   X_THIRD, 0, {"r.......r.......", "r.......r.....5.", 0, 0, 0},
+   {{"x.x.x.x.x.x.x.x.", CM_ARPUD}, {"x.......x.......", CM_BLOCK}, {0, 0}, {0, 0}, {0, 0}},
+   {PW1, PW2}, {A_C | A_P, A_D | A_B | A_Y | A_M | A_P, A_D | A_B | A_C | A_M | A_P | A_X | A_Z},
+   {"I4 A8 B8 A8 B8 C8 B8 O4", "I4 A8 B8 A8 B8 C8 B8 B8 O4", 0, 0},
+   26, 64, 88, 97, 46, 70, 28, 48, 12, 6, 30, 0, 38, 24, 35, 0, 1,
+   {82, 52, 56, 92, 34, 52, 40, 40}, 22, 1, 1, "I", "i", 1, 0,
+   95, 14, 0, 0, 0,
+   {27, -1, -1, -1, -1}, {30, 29, -1, -1, -1}, 22},
 };
 
 const StyleDef *studio_styles(int *count) {

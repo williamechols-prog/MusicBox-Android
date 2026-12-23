@@ -9,7 +9,7 @@ final class Presets {
     private static final int[][] DEFAULTS = {
         {0, 2, 3, 4, 16, 14},                 // mellow: Jazz Trio, Lo-Fi, Piano Ballad, Chamber Strings, Classical, Ambient
         {11, 12, 7, 6, 1, 9},                 // upbeat: Funk, Pop, Reggae, Folk, Blues Shuffle, Celtic
-        {8, 15, 18, 13, 15 | 32, 18 | 32},    // electronic: Synthwave, Night Drive, BPM, Arcade, and two Retro Synth
+        {8, 15, 18, 13 | 32, 15 | 32, 18 | 32},    // electronic: Synthwave, Night Drive, BPM, then Arcade, Night Drive and BPM in Retro Synth
         {14, 17, 5, 16, 10, 4},               // calm: Ambient, Deep Drone, Cinematic, Classical, Waltz, Chamber Strings
     };
     private static final boolean[] DEFAULT_RANDOM = {false, true, true, false};
@@ -28,7 +28,7 @@ final class Presets {
             if (part.isEmpty() || n >= MAX) continue;
             try {
                 int v = Integer.parseInt(part.trim());
-                if ((v & 31) < Native.STUDIO_COUNT && (!Native.isRetro(v) || Native.retroHas(v & 31))) tmp[n++] = v;
+                if (Native.valid(v)) tmp[n++] = v;
             } catch (NumberFormatException ignored) { }
         }
         if (n == 0) return DEFAULTS[idx].clone();
