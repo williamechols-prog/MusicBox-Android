@@ -58,13 +58,19 @@ static const Lane ND2[] = {{KICK, "x...x...x...x...", 92}, {SNAR, "....x.......x
 static const Lane BP1[] = {{KICK, "x...x...x...x...", 96}, {OHH, "..x...x...x...x.", 58}, {CHH, "x.x.x.x.x.x.x.x.", 36}, {0, 0, 0}};
 static const Lane BP2[] = {{KICK, "x...x...x...x...", 100}, {CLAP, "....x.......x...", 82}, {OHH, "..x...x...x...x.", 62}, {CHH, "xgxgxgxgxgxgxgxg", 42}, {SHAK, "..x...x.x...x...", 34}, {0, 0, 0}};
 
+// ---- 4.6 lanes: jazz quartet, gospel
+static const Lane JQ1[] = {{RIDE, "x..xx..xx..xx..x", 62}, {PHH, "....x.......x...", 54}, {KICK, "g.......g.......", 40}, {SNAR, "......o.......o.", 48}, {0, 0, 0}};
+static const Lane JQ2[] = {{RIDE, "X..xx..xX..xx..x", 70}, {PHH, "....x.......x...", 58}, {KICK, "x...g...x..og...", 52}, {SNAR, "..o..o.o..o....o", 58}, {CRSH, "x...............", 40}, {0, 0, 0}};
+static const Lane GS1[] = {{KICK, "x.......x.......", 76}, {SNAR, "....x.......x...", 70}, {TAMB, "x.x.x.x.x.x.x.x.", 44}, {CHH, "x.x.x.x.x.x.x.x.", 36}, {0, 0, 0}};
+static const Lane GS2[] = {{KICK, "x...x...x...x...", 84}, {SNAR, "....X.......X...", 86}, {CLAP, "....x.......x...", 60}, {TAMB, "xxxxxxxxxxxxxxxx", 46}, {CHH, "x.x.x.x.x.x.x.x.", 42}, {OHH, "..............x.", 40}, {0, 0, 0}};
+
 static const StyleDef STYLES[] = {
   // 0 JAZZ TRIO
-  {"Jazz Trio", 100, 150, 16, 45, 0, 25,
+  {"Jazz", 100, 150, 16, 45, 0, 25,
    {"ii7 V7 Imaj7 vi7", "Imaj7 vi7 ii7 V7", "iii7 VI7 ii7 V7 Imaj7 IVmaj7 ii7 V7", "Imaj7,vi7 ii7,V7 iii7,VI7 ii7,V7", "ii7,V7 Imaj7,IVmaj7 iii7,vi7 ii7,V7", "Imaj7 IVmaj7 iii7 VI7 ii7 V7 Imaj7 Imaj7", "Imaj7,VI7b9 ii7,V13 iii7,VI7b9 ii7,V7", "Imaj7 iii7,VI7b9 ii7 bII7"},
    {"iim7b5 V7b9 i6 i6", "i7 iv7 iim7b5 V7b9", "iim7b5,V7b9 i7 iv7 bVII13", "i7 bVImaj7 iim7b5 V7#9", "imMaj7 iv7 iim7b5 V7b9", 0, 0, 0},
    SC_MAJ, SC_DOR,
-   {11, 66, 26, -1, -1}, {P_PIANO, P_PIANO, 26, 4, -1}, {P_UPRIGHT, P_UPRIGHT, P_JBASS, -1, -1}, {49, -1, -1, -1, -1}, {11, -1, -1, -1, -1}, {32, 40, -1, -1, -1},
+   {P_PIANO, P_PIANO, P_PIANO, 11, 26}, {P_PIANO, P_PIANO, 26, 4, -1}, {P_UPRIGHT, P_UPRIGHT, P_JBASS, -1, -1}, {49, -1, -1, -1, -1}, {11, -1, -1, -1, -1}, {32, 40, -1, -1, -1},
    X_NONE, 1, {0, 0, 0, 0, 0},
    {{"x.....x.........", CM_BLOCK}, {"x..x......x.....", CM_BLOCK}, {"..x...x.....x...", CM_BLOCK}, {"x.....x...x....x", CM_BLOCK}, {0, 0}},
    {JZ1, JZ2}, {A_C, A_D | A_B | A_C | A_M, A_D | A_B | A_C | A_M},
@@ -72,7 +78,7 @@ static const StyleDef STYLES[] = {
    58, 64, 88, 78, 50, 72, 28, 55, 14, 0, 55, 1, 22, 20, 0, 0, -1,
    {116, 33, 50, 232, 40, 50}, 10, 1, 0, "Imaj7", "i7", 0},
   // 2 BLUES SHUFFLE
-  {"Blues Shuffle", 84, 112, 16, 67, 0, 30,
+  {"Blues", 84, 112, 16, 67, 0, 30,
    {"I7 I7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 V7", "I7 IV7 I7 I7 IV7 IV7 I7 I7 V7 IV7 I7 V7", 0, 0, 0, 0, 0, 0},
    {"i7 i7 i7 i7 iv7 iv7 i7 i7 bVI7 V7 i7 V7", "i7 iv7 i7 i7 iv7 iv7 i7 i7 bVI7 V7 i7 V7", 0, 0, 0, 0, 0, 0},
    SC_BLUES, SC_BLUES,
@@ -132,7 +138,7 @@ static const StyleDef STYLES[] = {
    26, 64, 90, 96, 48, 70, 28, 55, 8, 0, 60, 0, 60, 50, 0, 0, -1,
    {117, 35, 86, 167, 32, 66}, 3, 1, 1, "Iadd9", "i", 0, 2},
   // 7 FOLK: fiddle and harmonica over a strummed and picked steel guitar, upright bass on one and three, banjo rolls in the choruses
-  {"Folk", 100, 128, 16, 6, 0, 22,
+  {"Country", 100, 128, 16, 6, 0, 22,
    {"I IV V I", "I V vi IV", "I IV I V", "I vi IV V", "I IV V IV", "I V IV I", "I IV vi V", 0},
    {"i bVII bVI bVII", "i iv v i", "i bIII bVII iv", "iv bVII bIII i", 0, 0, 0, 0},
    SC_PMAJ, SC_PMIN,
@@ -207,7 +213,7 @@ static const StyleDef STYLES[] = {
    {62, 68, 54, 112, 30, 60}, 8, 0, 0, "I9", "i7", 1, 0,
    66, 2, 5, 0, "x......x.x....x."},
   // 13 POP BRIGHT
-  {"Pop", 100, 124, 16, 0, 0, 35,
+  {"Vibes", 100, 124, 16, 0, 0, 35,
    {"I V vi IV", "vi IV I V", "I vi IV V", "IV I V vi", 0, 0, 0, 0},
    {"i bVI bIII bVII", "i bVII bVI V", "i iv bVI bVII", 0, 0, 0, 0, 0},
    SC_MAJ, SC_MIN,
@@ -316,6 +322,60 @@ static const StyleDef STYLES[] = {
    {82, 52, 56, 92, 34, 52, 40, 34}, 22, 1, 1, "I", "i", 1, 0,
    95, 14, 0, 0, 0,
    {27, -1, -1, -1, -1}, {29, 27, -1, -1, -1}, 16},
+  // 21 JAZZ QUARTET: piano, upright bass and brushed drums with a horn out front (sax, muted trumpet, vibes or guitar)
+  {"Jazz Quartet", 104, 168, 16, 52, 0, 30,
+   {"ii7 V7 Imaj7 vi7", "Imaj7 IVmaj7 iii7 VI7 ii7 V7 Imaj7 Imaj7", "Imaj7,VI7b9 ii7,V13 iii7,VI7b9 ii7,V7", "iii7 VI7 ii7 V7 Imaj7 IVmaj7 ii7 V7", "Imaj7 iii7,VI7b9 ii7 bII7", "ii7,V7 Imaj7,IVmaj7 iii7,vi7 ii7,V7", 0, 0},
+   {"iim7b5 V7b9 i6 i6", "i7 iv7 iim7b5 V7b9", "i7 bVImaj7 iim7b5 V7#9", "imMaj7 iv7 iim7b5 V7b9", 0, 0, 0, 0},
+   SC_MAJ, SC_DOR,
+   {66, 59, 11, 26, 65}, {P_PIANO, P_PIANO, 26, -1, -1}, {P_UPRIGHT, P_UPRIGHT, P_JBASS, -1, -1}, {49, -1, -1, -1, -1}, {11, -1, -1, -1, -1}, {40, 32, -1, -1, -1},
+   X_NONE, 1, {0, 0, 0, 0, 0},
+   {{"x.....x.........", CM_BLOCK}, {"x..x......x.....", CM_BLOCK}, {"..x...x.....x...", CM_BLOCK}, {"x.....x...x....x", CM_BLOCK}, {0, 0}},
+   {JQ1, JQ2}, {A_C, A_D | A_B | A_C | A_M, A_D | A_B | A_C | A_M},
+   {"I4 A8 B8 A8 C8 A8 B8 A8 O4", "I4 A8 A8 B8 C8 C8 A8 B8 O4", "I2 A8 B8 C8 A8 B8 C8 A8 O4", 0},
+   62, 62, 86, 80, 50, 72, 28, 55, 13, 0, 55, 1, 24, 20, 0, 0, -1,
+   {112, 44, 50, 80, 40, 50}, 10, 1, 0, "Imaj7", "i7", 0},
+  // 22 BRASS: a brass quartet: trumpet on top, a second trumpet a third below, horn and trombone chords, tuba
+  {"Brass", 80, 104, 16, 0, 0, 20,
+   {"I IV V I", "I V vi IV", "I vi IV V", "I IV I V I IV V I", "I iii IV V", 0, 0, 0},
+   {"i iv V i", "i bVII bVI V", "i bVI iv V", 0, 0, 0, 0, 0},
+   SC_MAJ, SC_MIN,
+   {56, 56, 59, -1, -1}, {60, 57, -1, -1, -1}, {58, 58, -1, -1, -1}, {60, 61, -1, -1, -1}, {56, 60, -1, -1, -1}, {-1, -1, -1, -1, -1},
+   X_THIRD, 0, {"r.......5.......", "r...r...r...r...", "r.......r...5...", 0, 0},
+   {{"x...............", CM_SUS}, {"x.......x.......", CM_BLOCK}, {"x...x...x...x...", CM_BLOCK}, {0, 0}, {0, 0}},
+   {0, 0}, {A_C | A_B, A_B | A_C | A_M | A_X | A_P, A_B | A_C | A_M | A_X | A_P},
+   {"I4 A8 B8 A8 B8 C8 B8 O4", "I2 A8 A8 B8 C8 B8 O4", 0, 0},
+   30, 60, 82, 94, 46, 68, 28, 50, 11, 4, 20, 0, 42, 30, 8, 0, 0,
+   {0, 72, 46, 100, 38, 70}, 0, 1, 1, "I", "i", 0, 0,
+   90, 12, 0, 0, 0,
+   {-1, -1, -1, -1, -1}, {-1, -1, -1, -1, -1}, 10},
+  // 23 HYMN: one congregational tune sung through in verses, organ and piano under a choir, a lifted last verse and the Amen
+  {"Hymn", 72, 92, 16, 0, 0, 12,
+   {"I IV I V I IV V I", "I vi IV V I IV V I", "I I IV V I IV V I", "I V vi iii IV I V I", 0, 0, 0, 0},
+   {"i iv i V i iv V i", "i bVI iv V i iv V i", 0, 0, 0, 0, 0, 0},
+   SC_MAJ, SC_MIN,
+   {19, P_PIANO, 52, -1, -1}, {P_PIANO, 19, -1, -1, -1}, {19, P_UPRIGHT, -1, -1, -1}, {19, 20, -1, -1, -1}, {53, 52, -1, -1, -1}, {-1, -1, -1, -1, -1},
+   X_THIRD, 0, {"R.......r.......", "r.......r...5...", 0, 0, 0},
+   {{"x...x...x...x...", CM_BLOCK}, {"x.......x.......", CM_BLOCK}, {0, 0}, {0, 0}, {0, 0}},
+   {0, 0}, {A_C | A_P | A_B, A_B | A_C | A_M | A_X | A_P, A_B | A_C | A_M | A_X | A_P},
+   {"I2 A8 A8 B8 B8 O4", "I4 A8 A8 A8 B8 B8 O4", 0, 0},
+   30, 60, 79, 98, 48, 68, 28, 50, 10, 0, 10, 0, 56, 40, 0, 0, 0,
+   {0, 46, 52, 80, 50, 56}, 0, 1, 1, "I", "i", 0, 0,
+   90, 16, 0, 0, 0,
+   {-1, -1, -1, -1, -1}, {-1, -1, -1, -1, -1}, 0},
+  // 24 GOSPEL: a southern gospel quartet: a driving, rolling piano, upright bass, organ swell, voices in harmony, handclap backbeat
+  {"Gospel", 108, 132, 16, 40, 0, 8,
+   {"I IV I V", "I I7 IV IV I V I V", "I vi ii V", "I,I7 IV I,V I", "I IV vi V", "I IV I,V I", 0, 0},
+   {"i iv i V", "i bVII bVI V", 0, 0, 0, 0, 0, 0},
+   SC_MAJ, SC_MIN,
+   {52, 53, 52, -1, -1}, {P_PIANO, P_PIANO, -1, -1, -1}, {P_UPRIGHT, P_UPRIGHT, -1, -1, -1}, {16, 18, 17, -1, -1}, {53, 52, -1, -1, -1}, {0, 8, -1, -1, -1},
+   X_THIRD, 1, {"r.5.r.5.r.5.r.5.", "r..5r..5r..5r..5", "r.r.5.r.r.r.5.r.", 0, 0},
+   {{"x.x.x.x.x.x.x.x.", CM_BLOCK}, {"x..xx..xx..xx..x", CM_BLOCK}, {"x..xx.x.x..xx.x.", CM_BLOCK}, {0, 0}, {0, 0}},
+   {GS1, GS2}, {A_C | A_P, A_D | A_B | A_C | A_M | A_X | A_P, A_D | A_B | A_C | A_M | A_X | A_P},
+   {"I4 A8 B8 A8 B8 C8 B8 B8 O4", "I4 A8 A8 B8 A8 B8 C8 B8 O4", 0, 0},
+   44, 60, 82, 90, 50, 74, 28, 52, 12, 0, 40, 0, 34, 24, 10, 0, 0,
+   {88, 48, 66, 100, 40, 54}, 12, 1, 1, "I", "i", 1, 0,
+   80, 12, 0, 0, 0,
+   {-1, -1, -1, -1, -1}, {-1, -1, -1, -1, -1}, 0},
 };
 
 const StyleDef *studio_styles(int *count) {

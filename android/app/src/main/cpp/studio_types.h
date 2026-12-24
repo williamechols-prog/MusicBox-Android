@@ -55,5 +55,5 @@ const StyleDef *studio_styles(int *count);
 // Resolves a style for one song. For every style except Random this is the table entry itself.
 // Random builds a one-off style from the seed by mixing parts of the others. feel is the style whose
 // playing habits (timing, fills) the song borrows.
-enum { STYLE_RANDOM = 19, STYLE_LAST = 20 };
+enum { STYLE_RANDOM = 19, STYLE_LAST = 24 };
 const StyleDef *studio_resolve(int style, uint32_t seed, StyleDef *scratch, int *feel);

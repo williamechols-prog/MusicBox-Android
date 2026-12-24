@@ -646,7 +646,7 @@ public class MainActivity extends Activity {
         if (intent == null || intent.getData() == null) return;
         Uri d = intent.getData();
         if (!"chiptunebox".equals(d.getScheme()) && !"sonorine".equals(d.getScheme())) return;
-        int[] r = SongCode.decode(d.toString(), 21);
+        int[] r = SongCode.decode(d.toString(), 25);
         if (r == null) { toast("That song code is not valid"); return; }
         PlayerService.cmdRecipe(this, r[0], r[1]);
     }
@@ -701,7 +701,7 @@ public class MainActivity extends Activity {
         AlertDialog dlg = new AlertDialog.Builder(this, DIALOG)
                 .setTitle("My songs  (hold one to delete it)")
                 .setItems(names, (d, which) -> {
-                    int[] r = SongCode.decode(list.get(which)[0], 21);
+                    int[] r = SongCode.decode(list.get(which)[0], 25);
                     if (r != null) { askNotificationPermission(); PlayerService.cmdRecipe(this, r[0], r[1]); }
                 })
                 .setNegativeButton("Close", null)
@@ -733,7 +733,7 @@ public class MainActivity extends Activity {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             ClipData cd = cm.getPrimaryClip();
             if (cd != null && cd.getItemCount() > 0 && cd.getItemAt(0).getText() != null) {
-                int[] r = SongCode.decode(cd.getItemAt(0).getText().toString(), 21);
+                int[] r = SongCode.decode(cd.getItemAt(0).getText().toString(), 25);
                 if (r != null) in.setText(SongCode.encode(r[0], r[1]));
             }
         } catch (RuntimeException ignored) { }
@@ -741,7 +741,7 @@ public class MainActivity extends Activity {
                 .setMessage("Type or paste a code, or a whole shared message.")
                 .setView(in)
                 .setPositiveButton("Play", (d, w) -> {
-                    int[] r = SongCode.decode(in.getText().toString(), 21);
+                    int[] r = SongCode.decode(in.getText().toString(), 25);
                     if (r == null) toast("That is not a valid song code");
                     else { askNotificationPermission(); PlayerService.cmdRecipe(this, r[0], r[1]); }
                 })

@@ -33,11 +33,11 @@ final class Native {
     /** Length in seconds of a whole song. */
     static native int nSongSeconds(int style, int seed);
 
-    /** A style number is the Studio style id (0..19) plus RETRO (32) when Retro Synth should play it. */
+    /** A style number is the Studio style id (0..24) plus RETRO (32) when Retro Synth should play it. */
     static final int RETRO = 32;
     static final int STUDIO_COUNT = 20;
-    /** The Studio styles in the order they appear on the keys. Arcade lives only in Retro Synth; Power Ballad (20) takes its place. */
-    static final int[] STUDIO_IDS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 14, 15, 16, 17, 18, 19};
+    /** The Studio styles in the order they appear on the keys. Arcade lives only in Retro Synth. Jazz Quartet, Brass, Hymn and Gospel (21..24) are new in 4.6; Chamber Strings, Celtic, Waltz and Random left the Studio grid. */
+    static final int[] STUDIO_IDS = {0, 21, 22, 3, 1, 5, 6, 7, 8, 23, 24, 11, 12, 20, 14, 15, 16, 17, 18, 2};
     /** The styles that have a Retro Synth voicing, in the order they appear on the keys. */
     static final int[] RETRO_IDS = {13, 14, 15, 12, 16, 17, 18, 19};
 

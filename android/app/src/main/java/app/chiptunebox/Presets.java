@@ -7,10 +7,10 @@ final class Presets {
     static final int COUNT = 4, MAX = 6;
 
     private static final int[][] DEFAULTS = {
-        {0, 2, 3, 4, 16, 14},                 // mellow: Jazz Trio, Lo-Fi, Piano Ballad, Chamber Strings, Classical, Ambient
-        {11, 12, 7, 6, 1, 9},                 // upbeat: Funk, Pop, Reggae, Folk, Blues Shuffle, Celtic
+        {0, 2, 3, 21, 16, 14},                // mellow: Jazz, Lo-Fi, Piano Ballad, Jazz Quartet, Classical, Ambient
+        {11, 12, 7, 6, 1, 24},                // upbeat: Funk, Vibes, Reggae, Country, Blues, Gospel
         {8, 15, 18, 13 | 32, 15 | 32, 18 | 32},    // electronic: Synthwave, Night Drive, BPM, then Arcade, Night Drive and BPM in Retro Synth
-        {14, 17, 5, 16, 10, 4},               // calm: Ambient, Deep Drone, Cinematic, Classical, Waltz, Chamber Strings
+        {14, 17, 5, 16, 23, 3},                // calm: Ambient, Deep Drone, Cinematic, Classical, Hymn, Piano Ballad
     };
     private static final boolean[] DEFAULT_RANDOM = {false, true, true, false};
 

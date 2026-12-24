@@ -50,6 +50,7 @@ final class SongCode {
         boolean retro = ((v >>> 31) & 1) != 0;
         if (ver != VERSION || style >= styleCount) return null;
         if (retro && !Native.retroHas(style)) return null;
+        if (!retro && !Native.studioHas(style)) return null;
         return new int[] {style | (retro ? Native.RETRO : 0), seed};
     }
 

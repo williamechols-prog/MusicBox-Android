@@ -23,13 +23,13 @@
 
 | Studio (20) | | | |
 |---|---|---|---|
-| Jazz Trio | Blues Shuffle | Lo-Fi Beats | Piano Ballad |
-| Chamber Strings | Cinematic | Folk | Reggae |
-| Synthwave | Celtic | Waltz | Funk |
-| Pop | Power Ballad | Ambient | Night Drive |
-| Classical | Deep Drone | BPM | Random |
+| Jazz | Jazz Quartet | Brass | Piano Ballad |
+| Blues | Cinematic | Country | Reggae |
+| Synthwave | Hymn | Gospel | Funk |
+| Vibes | Power Ballad | Ambient | Night Drive |
+| Classical | Deep Drone | BPM | Lo-Fi Beats |
 
-**Retro Synth (8):** Arcade, Ambient, Night Drive, Pop, Classical, Deep Drone, BPM, Random.
+**Retro Synth (8):** Arcade, Ambient, Night Drive, Vibes, Classical, Deep Drone, BPM, Random.
 *Random* mixes harmony, rhythm and instruments from the other styles, differently for each song.
 
 ## Get the app

@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.6.0
+- **Four new Studio styles.** *Jazz Quartet* (piano, upright bass and brushes with a sax, muted trumpet, vibes or guitar out front), *Brass* (a brass quartet: two trumpets, horn and trombone chords, tuba), *Hymn* (one congregational tune sung through in verses by organ, piano and choir, a lifted last verse and a plagal Amen) and *Gospel* (a southern gospel quartet: a driving piano, upright bass, organ, voices in harmony and a handclap backbeat).
+- **Renamed:** Jazz Trio is now *Jazz* (a variety of instruments, leaning to piano), Blues Shuffle is *Blues*, Folk is *Country*, Pop is *Vibes* (also in Retro Synth).
+- **New key layout:** Jazz Quartet and Brass take the old Blues Shuffle and Lo-Fi positions, Blues takes Chamber Strings' spot, Hymn and Gospel replace Celtic and Waltz, and Lo-Fi Beats moves to the last key. Chamber Strings, Celtic, Waltz and Studio Random are gone (Retro Synth keeps Random). Song codes of removed styles no longer work.
+- Hymn and Gospel always have a wordless choir. The default presets were updated for the new styles.
+
 ## 4.5.0
 - **Wordless voice.** In some songs of Power Ballad, Cinematic, Chamber Strings and Celtic, a choir or "ooh" voice joins in. It sings along with the melody in the choruses and bridge, doubles the strings as a choir, or both. It turns up randomly, so many songs have none.
 - **Power Ballad lead is now a solo violin** (with a viola or second violin harmony, warmer strings and softer rhythm guitar) instead of the overdriven guitar, which sounded too electronic. The scoops and growing vibrato are kept.

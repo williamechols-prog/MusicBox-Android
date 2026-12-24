@@ -163,13 +163,14 @@ struct Composer {
   }
   // Where each role sits against the beat, in ms (positive = behind), per style: the "pocket".
   float pocket(int role) const {
-    static const int P[21][6] = {   // drums bass chord mel pad x
+    static const int P[25][6] = {   // drums bass chord mel pad x
       {0, 3, 9, 12, 0, 8},   {2, 6, 4, 14, 0, 8},   {0, 10, 10, 16, 6, 10}, {0, 6, 0, 10, 0, 8},  {0, 4, 0, 8, 0, 6},
       {0, 6, 0, 10, 0, 8},   {0, 4, 3, 6, 0, 4},    {0, 9, 8, 12, 0, 8},    {0, 0, 0, 0, 0, 0},   {0, 0, 0, 2, 0, 2},
       {0, 2, 0, 5, 0, 4},    {0, -3, -2, 4, 0, 2},  {0, 0, 0, 2, 0, 2},
       {0, 0, 0, 0, 0, 0},    {0, 4, 0, 6, 0, 4},    {0, 0, 0, 3, 0, 2},     {0, 2, 0, 8, 0, 4},   {0, 3, 0, 4, 0, 3},   {0, 0, 0, 0, 0, 0},
-      {0, 0, 0, 0, 0, 0},    {0, 6, 0, 10, 0, 8}};
-    int st = feel < 0 ? 0 : (feel > 20 ? 20 : feel);
+      {0, 0, 0, 0, 0, 0},    {0, 6, 0, 10, 0, 8},
+      {0, 3, 8, 12, 0, 6},   {0, 6, 0, 8, 0, 6},    {0, 4, 0, 6, 0, 4},     {0, 6, 5, 10, 0, 6}};   // jazz quartet, brass, hymn, gospel
+    int st = feel < 0 ? 0 : (feel > 24 ? 24 : feel);
     return P[st][role < 6 ? role : R_CHORD] / 1000.0f;
   }
   int feel = 0;
@@ -250,7 +251,7 @@ struct Composer {
   static bool isCymbal(int k) { return k == 49 || k == 51 || k == 53 || k == 55 || k == 57 || k == 46; }
   // fill families: 0 rock/pop, 1 jazz/bossa (soft snare comping), 2 shuffle blues, 3 orchestral/folk (toms and rims)
   int fillFamily() const {
-    switch (feel) { case 0: return 1; case 1: return 2; case 4: case 5: case 6: case 9: case 10: case 16: return 3; default: return 0; }
+    switch (feel) { case 0: case 21: return 1; case 1: return 2; case 4: case 5: case 6: case 9: case 10: case 16: return 3; default: return 0; }
   }
   void drumBar(int bar, int energy, bool fill, bool crash, bool first, int build) {
     const Lane *gr = sd->gr[energy >= 2 ? 1 : 0]; if (!gr) return;
@@ -419,7 +420,7 @@ struct Composer {
     }
   }
 
-  int pushPct() const { switch (feel) { case 0: return 22; case 1: return 12; case 11: return 18; case 12: return 10; case 7: return 8; default: return 0; } }
+  int pushPct() const { switch (feel) { case 0: return 22; case 21: return 18; case 1: return 12; case 11: return 18; case 12: return 10; case 7: return 8; default: return 0; } }
 
   // ---- chords (comp)
   // Five strings of an open-position guitar chord: low root, fifth, root, third, and the seventh or fifth on top.
@@ -583,6 +584,13 @@ struct Composer {
     m.clear();
     for (int tries = 0; tries < 20; tries++) {
       m.clear();
+      if (feel == 23) {          // Hymn: a congregational tune, mostly quarter notes with a half note or a dotted figure at the line ends
+        static const int HP[6][8] = {{0, 4, 8, 12, 16, 20, 24, -1}, {0, 6, 8, 12, 16, 20, 24, -1}, {0, 4, 8, 12, 16, 20, 22, 24},
+                                     {0, 8, 12, 16, 20, 24, -1, -1}, {0, 4, 8, 12, 16, 18, 20, 24}, {0, 4, 8, 14, 16, 20, 24, -1}};
+        const int *hp = HP[rng.r(6)];
+        for (int k = 0; k < 8 && hp[k] >= 0; k++) m.push_back({hp[k], 1, 0});
+        break;
+      }
       for (int b = 0; b < 2; b++)
         for (int s = 0; s < S; s++) {
           int p = dens * w[s] / 5 * (b == 1 ? 90 : 100) / 100;
@@ -681,7 +689,7 @@ struct Composer {
       int vel = 62 + 11 * energy + (w[st] >= 4 ? 8 : 0) + (i == n - 1 ? -4 : 0);
       { int lift = (p - anchor) / 2; if (lift > 5) lift = 5; if (lift < -5) lift = -5; vel += lift; if (len <= 1) vel -= 5; }
       // a chromatic "scoop" into some long, on-beat notes where the genre speaks that way
-      if ((feel <= 1 || feel == 11 || feel == 12) && i > 0 && len >= 4 && w[st] >= 4 && rng.p(feel == 1 ? 24 : 15) && g0 - 1.2f > (float)bar0 * S) {
+      if ((feel <= 1 || feel == 11 || feel == 12 || feel == 21) && i > 0 && len >= 4 && w[st] >= 4 && rng.p(feel == 1 ? 24 : 15) && g0 - 1.2f > (float)bar0 * S) {
         put(R_MEL, p - 1, vel - 20, g0 - 1.0f, g0 - 0.05f);
       }
       put(R_MEL, p, vel, g0, g1);
@@ -752,7 +760,7 @@ struct Composer {
       int p = sg->prog[role]; if (p < 0) return C_TIGHT; fam = famOf(p);
     }
     switch (role) {
-      case R_CHORD: { static const bool hold[21] = {1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1}; if (!hold[feel < 0 ? 0 : (feel > 20 ? 20 : feel)]) return C_TIGHT;
+      case R_CHORD: { static const bool hold[25] = {1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0}; if (!hold[feel < 0 ? 0 : (feel > 24 ? 24 : feel)]) return C_TIGHT;
         return fam == 1 ? C_PEDAL : (fam == 6 || fam == 4 || fam == 3) ? C_SUSTAIN : C_TIGHT; }
       case R_PAD: case R_Y: case R_Z: case R_V: return C_SUSTAIN;
       case R_BASS: return feel == 11 ? C_TIGHT : C_LEGATO;               // funk bass stays choppy
@@ -805,11 +813,12 @@ struct Composer {
   // A wordless voice that turns up in some songs of a few styles: it either sings the melody ("vocalise"), or doubles the string pad as a choir, or both.
   // It is decided last, from the finished notes, so it never changes anything else in the song.
   void voxLayer(int style) {
-    static const int CHANCE[21] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    int chance = style == 4 ? 45 : style == 5 ? 50 : style == 9 ? 40 : style == 20 ? 55 : CHANCE[style];
+    const bool choir = style == 23 || style == 24;       // Hymn and Gospel always have voices
+    int chance = choir ? 100 : style == 4 ? 45 : style == 5 ? 50 : style == 9 ? 40 : style == 20 ? 55 : 0;
     if (chance <= 0 || sg->retro) return;
     if (!rng.p(chance)) return;
     int mode = rng.r(3);                      // 0 sings the melody, 1 choir under the chorus, 2 both
+    if (choir) { int mp = sg->prog[R_MEL]; mode = (mp >= 52 && mp <= 54) ? 1 : 2; }     // the lead is already a voice: the choir sits under it
     if (!((sd->act[0] | sd->act[1] | sd->act[2]) & A_P)) mode = 0;     // no pad to double: the voice sings the melody
     sg->prog[R_V] = rng.r(2) ? 52 : 53;       // choir aahs or voice oohs
     size_t n0 = sg->notes.size();
@@ -820,10 +829,11 @@ struct Composer {
     for (size_t i = 0; i < n0; i++) {
       Nt n = sg->notes[i];
       char ty = secType(n.t0);
-      if (n.role == R_MEL && mode != 1 && (ty == 'B' || ty == 'C')) {
+      const bool okMel = choir ? ty != 'I' : (ty == 'B' || ty == 'C'), okPad = choir ? ty != 'I' : (ty == 'B' || ty == 'C' || ty == 'O');
+      if (n.role == R_MEL && mode != 1 && okMel) {
         int k = n.key; while (k > 79) k -= 12; while (k < 57) k += 12;
         sg->notes.push_back({n.t0, n.t1 + 0.05f, (uint8_t)R_V, (uint8_t)k, (uint8_t)std::max(30, (int)(n.vel * 0.72f))});
-      } else if (n.role == R_PAD && mode != 0 && (ty == 'B' || ty == 'C' || ty == 'O')) {
+      } else if (n.role == R_PAD && mode != 0 && okPad) {
         int k = n.key; while (k > 76) k -= 12; while (k < 52) k += 12;
         sg->notes.push_back({n.t0, n.t1, (uint8_t)R_V, (uint8_t)k, (uint8_t)std::max(30, (int)(n.vel * 0.8f))});
       }
@@ -866,6 +876,7 @@ struct Composer {
     int nP = 0; while (nP < 8 && bank[nP]) nP++;
     int pa = rng.r(nP), pb = nP > 1 ? (pa + 1 + rng.r(nP - 1)) % nP : pa, pc = nP > 2 ? (pb + 1 + rng.r(nP - 1)) % nP : pb;
     if (pc == pa && nP > 2) pc = (pa + 2) % nP;
+    if (feel == 23) pb = pc = pa;        // and one set of chords
     // extend to a good length
     auto totalBars = [&]() { int t = 0; for (auto &s : song.secs) t += s.bars; return t; };
     float barSec = song.stepSec * S;
@@ -900,7 +911,7 @@ struct Composer {
       song.ch[0][last] = pr[0][0]; song.ch[1][last] = pr[0][0];
       if (last >= 1) {
         std::vector<Chord> cd[2];
-        const char *cad = rng.p(65) ? (song.minor ? "V7" : "V7") : (song.minor ? "iv" : "IV");
+        const char *cad = (feel == 23) ? "IV" : rng.p(65) ? (song.minor ? "V7" : "V7") : (song.minor ? "iv" : "IV");   // a hymn ends on the plagal Amen
         parseProg(cad, cd);
         song.ch[0][last - 1] = cd[0][0]; song.ch[1][last - 1] = cd[0][0];
       }
@@ -917,6 +928,7 @@ struct Composer {
     song.barLen[song.nBars] = barSec;
     // motifs
     genMotif(motA, sd->melDens); genMotif(motB, std::min(100, sd->melDens + 14)); genMotif(motC, sd->melDens);
+    if (feel == 23) motB = motA;       // a hymn has one tune: every verse sings it
     // dynamics map: a gentle swell across each 4-bar phrase, a lift into every chorus, a fade in the outro
     barDyn.assign(song.nBars + 4, 1.0f);
     for (int si = 0; si < (int)song.secs.size(); si++) {
