@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -46,9 +47,26 @@ public class RadioService extends Service {
 
     static void stop(Context c) { c.stopService(new Intent(c, RadioService.class)); }
 
+    static void preview(Context c, String entry) { c.startForegroundService(new Intent(c, RadioService.class).putExtra("entry", entry)); }
+
+    /** The built-in list, with any buttons the owner has changed. */
     static String stationsJson(Context c) {
-        try (InputStream in = c.getAssets().open("stations.json")) { return read(in); }
-        catch (Exception e) { return "[]"; }
+        try (InputStream in = c.getAssets().open("stations.json")) {
+            JSONArray a = new JSONArray(read(in));
+            SharedPreferences saved = c.getSharedPreferences("radio", Context.MODE_PRIVATE);
+            for (int i = 0; i < a.length(); i++) {
+                String s = saved.getString("station" + i, null);
+                if (s != null) a.put(i, new JSONObject(s));
+            }
+            return a.toString();
+        } catch (Exception e) { return "[]"; }
+    }
+
+    /** Keeps a new station on button i; an empty entry goes back to the built-in one. */
+    static void save(Context c, int i, String entry) {
+        SharedPreferences.Editor e = c.getSharedPreferences("radio", Context.MODE_PRIVATE).edit();
+        if (entry.isEmpty()) e.remove("station" + i); else e.putString("station" + i, entry);
+        e.commit();
     }
 
     private static String read(InputStream in) throws java.io.IOException {
@@ -73,7 +91,8 @@ public class RadioService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         int i = intent == null ? -1 : intent.getIntExtra("station", -1);
-        if (i < 0) { stopSelf(); return START_NOT_STICKY; }
+        final String custom = intent == null ? null : intent.getStringExtra("entry");   // a search result being previewed
+        if (i < 0 && custom == null) { stopSelf(); return START_NOT_STICKY; }
         if (!takeFocus()) { sStatus = "Audio is busy"; return START_NOT_STICKY; }
         final int mine = ++turn;
         release();
@@ -85,10 +104,10 @@ public class RadioService extends Service {
         new Thread(() -> {
             final List<String> found = new ArrayList<>();
             try {
-                JSONObject s = new JSONArray(stationsJson(this)).getJSONObject(i);
+                JSONObject s = custom != null ? new JSONObject(custom) : new JSONArray(stationsJson(this)).getJSONObject(i);
                 JSONArray a = s.getJSONArray("urls");
                 for (int k = 0; k < a.length(); k++) found.add(a.getString(k));
-                lookUp(s.getString("call"), found);
+                if (!s.optBoolean("fixed")) lookUp(s.getString("call"), found);
             } catch (Exception e) {
                 // no network or a bad entry: play whatever was listed
             }

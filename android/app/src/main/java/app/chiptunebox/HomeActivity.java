@@ -55,6 +55,11 @@ public class HomeActivity extends Activity {
         @JavascriptInterface public String stations() { return RadioService.stationsJson(getApplicationContext()); }
         @JavascriptInterface public String state() { return RadioService.state(); }
         @JavascriptInterface public void play(int i) { RadioService.play(HomeActivity.this, i); }
+        @JavascriptInterface public void preview(String entry) { RadioService.preview(HomeActivity.this, entry); }
+        @JavascriptInterface public void save(int i, String entry) {
+            RadioService.stop(HomeActivity.this);
+            RadioService.save(getApplicationContext(), i, entry);
+        }
         @JavascriptInterface public void stop() { RadioService.stop(HomeActivity.this); }
         @JavascriptInterface public void volume(int dir) {
             ((AudioManager) getSystemService(Context.AUDIO_SERVICE)).adjustStreamVolume(AudioManager.STREAM_MUSIC,

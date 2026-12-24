@@ -11,6 +11,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1016;color:#e8edf2;
 .row{display:flex;gap:12px}
 button{display:flex;align-items:center;justify-content:center;background:#1b2531;color:#e8edf2;border:1px solid #34465c;border-radius:12px;font:600 20px Barlow,sans-serif;padding:0}
 button:active,button.on{background:#2a3a4d;border-color:#d5a84b}
+#stations button{overflow:hidden;padding:0 6px;min-width:0}
+#stations span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+input{box-sizing:border-box;height:52px;background:#101b27;color:#e8edf2;border:1px solid #34465c;border-radius:12px;font:500 20px Barlow,sans-serif;padding:0 14px;user-select:text}
+.chip{flex:1;height:44px;font-size:16px}
+.res{flex:none;display:flex;align-items:center;gap:12px;height:62px;padding:0 12px}
+.res button{width:120px;height:46px;font-size:17px}
 .mut{color:#a9b6c3}.gold{color:#d5a84b}.blue{color:#5cc3e8}
 </style></head><body>
 <div id="stage">
@@ -47,7 +53,7 @@ button:active,button.on{background:#2a3a4d;border-color:#d5a84b}
 <div class="page" id="radio" style="display:none">
   <div class="row" style="height:64px;align-items:center">
     <button style="width:150px;height:56px" onclick="show('home')">&#8249;&nbsp; Home</button>
-    <div style="flex:1;text-align:center"><div id="rname" class="big" style="font-size:32px">Country radio</div><div id="rstat" class="mut" style="font-size:16px">Tap a station</div></div>
+    <div style="flex:1;min-width:0;text-align:center"><div id="rname" class="big" style="font-size:32px">Country radio</div><div id="rstat" class="mut" style="font-size:16px">Tap a station</div></div>
     <div id="rclock" class="big gold" style="width:150px;text-align:right;font-size:36px"></div>
   </div>
   <div id="stations" style="flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px"></div>
@@ -57,29 +63,77 @@ button:active,button.on{background:#2a3a4d;border-color:#d5a84b}
     <button style="flex:1" onclick="Home.volume(1)">Volume +</button>
   </div>
 </div>
+<div class="page" id="search" style="display:none;gap:10px">
+  <div class="row" style="height:52px">
+    <button style="width:120px" onclick="show('radio')">&#8249;&nbsp; Back</button>
+    <input id="qname" placeholder="Call sign or name" style="flex:1;min-width:0" autocomplete="off" enterkeyhint="search">
+    <input id="qarea" placeholder="State or city" style="width:230px" autocomplete="off" enterkeyhint="search">
+    <button style="width:130px;border-color:#d5a84b" onclick="search()">Search</button>
+  </div>
+  <div class="row" id="genres" style="gap:8px"></div>
+  <div class="row" style="align-items:center;height:30px"><div id="snote" class="mut" style="flex:1;font-size:16px"></div>
+    <button style="height:30px;width:190px;font-size:15px" onclick="save(null)">Restore original</button></div>
+  <div id="results" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px"></div>
+</div>
 </div>
 <script>
 // Change these to move the display somewhere else.
 var LAT=48.1181, LON=-123.4307, TIDE_STATION='9444090', TIDE_NAME='Port Angeles';
 var $=function(id){return document.getElementById(id)};
-var demo={sonorine:function(){},wifi:function(){},play:function(){},stop:function(){},volume:function(){},state:function(){return'||'},night:function(){},stations:function(){return'[]'}};
+var demo={sonorine:function(){},wifi:function(){},play:function(){},stop:function(){},volume:function(){},preview:function(){},save:function(){},state:function(){return'||'},night:function(){},stations:function(){return'[]'}};
 var Home=window.Home||demo;
 function fit(){var s=Math.min(innerWidth/960,innerHeight/480);$('stage').style.transform='translate(-50%,-50%) scale('+s+')'}
 addEventListener('resize',fit);fit();
-function show(p){$('home').style.display=p=='home'?'flex':'none';$('radio').style.display=p=='radio'?'flex':'none'}
+function show(p){['home','radio','search'].forEach(function(n){$(n).style.display=p==n?'flex':'none'});if(document.activeElement)document.activeElement.blur()}
 function hm(d){return(d.getHours()%12||12)+':'+String(d.getMinutes()).padStart(2,'0')}
 function ap(d){return d.getHours()<12?'AM':'PM'}
 function clock(){var d=new Date();$('time').textContent=hm(d);$('ampm').textContent=ap(d);$('rclock').textContent=hm(d);
   $('date').textContent=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});Home.night(d.getHours()>=22||d.getHours()<6)}
 
-// Stations
-var list=JSON.parse(Home.stations());
-list.forEach(function(s,i){var b=document.createElement('button');b.id='st'+i;b.style.flexDirection='column';
-  b.innerHTML='<span class="big" style="font-size:30px"></span><span style="font-size:15px;font-weight:500"></span><span class="mut" style="font-size:13px;font-weight:400"></span>';
-  [s.call,s.name,s.place].forEach(function(t,k){b.children[k].textContent=t});
-  b.onclick=function(){Home.play(i)};$('stations').appendChild(b)});
+// Stations: tap to play, hold to search for a different one
+var list=[],slot=0,genre='';
+function build(){list=JSON.parse(Home.stations());$('stations').innerHTML='';
+  list.forEach(function(s,i){var b=document.createElement('button'),held=false,timer;b.id='st'+i;b.style.flexDirection='column';
+    b.innerHTML='<span class="big" style="font-size:30px"></span><span style="font-size:15px;font-weight:500"></span><span class="mut" style="font-size:13px;font-weight:400"></span>';
+    [s.call,s.name,s.place].forEach(function(t,k){b.children[k].textContent=t});
+    function drop(){clearTimeout(timer)}
+    b.onpointerdown=function(){held=false;timer=setTimeout(function(){held=true;openSearch(i)},700)};
+    b.onpointerup=b.onpointerleave=b.onpointercancel=drop;
+    b.onclick=function(){if(!held)Home.play(i)};$('stations').appendChild(b)})}
+addEventListener('contextmenu',function(e){e.preventDefault()});
+function openSearch(i){slot=i;$('snote').textContent='Choosing a station for button '+(i+1)+' (now '+list[i].call+')';$('results').innerHTML='';show('search')}
+['Country','Gospel','Christian','Bluegrass','Classic rock','Oldies','News','Jazz'].forEach(function(n){var b=document.createElement('button');b.className='chip';b.textContent=n;
+  b.onclick=function(){var v=n.toLowerCase();genre=genre==v?'':v;[].forEach.call($('genres').children,function(c){c.className='chip'+(c.textContent.toLowerCase()==genre?' on':'')});search()};$('genres').appendChild(b)});
+['qname','qarea'].forEach(function(id){$(id).onkeydown=function(e){if(e.key=='Enter')search()}});
+var STATES={al:'Alabama',ak:'Alaska',az:'Arizona',ar:'Arkansas',ca:'California',co:'Colorado',ct:'Connecticut',de:'Delaware',fl:'Florida',ga:'Georgia',hi:'Hawaii',id:'Idaho',il:'Illinois','in':'Indiana',ia:'Iowa',ks:'Kansas',ky:'Kentucky',la:'Louisiana',me:'Maine',md:'Maryland',ma:'Massachusetts',mi:'Michigan',mn:'Minnesota',ms:'Mississippi',mo:'Missouri',mt:'Montana',ne:'Nebraska',nv:'Nevada',nh:'New Hampshire',nj:'New Jersey',nm:'New Mexico',ny:'New York',nc:'North Carolina',nd:'North Dakota',oh:'Ohio',ok:'Oklahoma',or:'Oregon',pa:'Pennsylvania',ri:'Rhode Island',sc:'South Carolina',sd:'South Dakota',tn:'Tennessee',tx:'Texas',ut:'Utah',vt:'Vermont',va:'Virginia',wa:'Washington',wv:'West Virginia',wi:'Wisconsin',wy:'Wyoming'};
+var asked=0;
+function search(){var name=$('qname').value.trim(),area=$('qarea').value.trim(),mine=++asked;
+  if(document.activeElement)document.activeElement.blur();
+  if(!name&&!area&&!genre){$('snote').textContent='Type a call sign, a place, or pick a genre';return}
+  $('results').innerHTML='';$('snote').textContent='Searching…';
+  var base='https://all.api.radio-browser.info/json/stations/search?countrycode=US&hidebroken=true&order=clickcount&reverse=true&limit=60'+(genre?'&tag='+encodeURIComponent(genre):'');
+  var full=STATES[area.toLowerCase()]||area,isState=Object.keys(STATES).some(function(k){return STATES[k].toLowerCase()==full.toLowerCase()});
+  var urls=[];
+  if(!area)urls=[base+(name?'&name='+encodeURIComponent(name):'')];
+  else{urls=[base+(name?'&name='+encodeURIComponent(name):'')+'&state='+encodeURIComponent(full)];
+    if(!isState&&!name)urls.push(base+'&name='+encodeURIComponent(area))}   // cities are often only in the station's name
+  Promise.all(urls.map(function(u){return fetch(u).then(function(r){if(!r.ok)throw 0;return r.json()})})).then(function(all){
+    if(mine!=asked)return;var seen={},found=[];
+    [].concat.apply([],all).forEach(function(r){var u=r.url_resolved;if(u&&u.indexOf('http')==0&&!seen[u]){seen[u]=1;found.push(r)}});
+    $('snote').textContent=found.length?found.length+' found · Listen first, then Save to button '+(slot+1):'Nothing found. Try fewer words.';
+    found.forEach(result)}).catch(function(){if(mine==asked)$('snote').textContent='Search failed. Check Wi-Fi and try again.'})}
+function entry(r){var n=r.name.trim(),m=n.toUpperCase().match(/\b[KW][A-Z]{2,3}\b/);
+  return{call:m?m[0]:n.slice(0,11),name:n,place:r.state||'',urls:[r.url_resolved],fixed:true}}
+function result(r){var row=document.createElement('div');row.className='card res';
+  row.innerHTML='<div style="flex:1;min-width:0"><div style="font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><div class="mut" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div></div><button>&#9654; Listen</button><button style="border-color:#d5a84b">Save</button>';
+  var t=row.firstChild.children;t[0].textContent=r.name.trim();t[1].textContent=[r.state,r.bitrate?r.bitrate+' kbps':'',(r.tags||'').split(',').slice(0,4).join(', ')].filter(Boolean).join(' · ');
+  row.children[1].onclick=function(){Home.preview(JSON.stringify(entry(r)))};
+  row.children[2].onclick=function(){save(entry(r))};$('results').appendChild(row)}
+function save(e){Home.save(slot,e?JSON.stringify(e):'');build();show('radio');if(e)Home.play(slot)}
 function radio(){var p=Home.state().split('|'),i=p[0]===''?-1:+p[0];
-  $('rname').textContent=i<0?'Country radio':list[i].call+' · '+list[i].name;$('rstat').textContent=p[1]||'Tap a station';
+  $('rname').textContent=i>=0?list[i].call+' · '+list[i].name:p[1]?'Preview':'Radio';$('rname').style.cssText='font-size:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+  $('rstat').textContent=p[1]||'Tap to play · hold to change';
+  if($('search').style.display!='none'&&p[1]&&i<0)$('snote').textContent='Preview: '+p[1];
   list.forEach(function(s,k){$('st'+k).className=k==i?'on':''})}
 
 // Data, cached so a restart without Wi-Fi still shows the last forecast
@@ -112,7 +166,11 @@ function loadWeather(){
   get('https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON+'&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,is_day&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FLos_Angeles&forecast_days=3','wx',function(j){WX=j;weather()});
   get('https://api.weather.gov/points/'+LAT+','+LON,'pt',function(p){get(p.properties.forecast,'nws',function(f){
     var q=f.properties.periods.filter(function(x){return new Date(x.endTime)>new Date()});
-    if(q.length)$('desc').textContent=q[0].name+': '+q[0].detailedForecast+(q[1]?' '+q[1].name+': '+q[1].detailedForecast:'')})})}
+    if(q.length)describe(q)})})}
+// Show as much forecast as fits without cutting a sentence off
+function describe(q){var el=$('desc'),a=q[0].name+': '+q[0].detailedForecast,parts=a.split(/(?<=\.)\s+/);
+  if(q[1])parts=parts.concat((q[1].name+': '+q[1].detailedForecast).split(/(?<=\.)\s+/));
+  el.textContent=parts.join(' ');while(parts.length>1&&el.scrollHeight>el.clientHeight){parts.pop();el.textContent=parts.join(' ')}}
 
 function level(t){for(var i=1;i<TIDE.length;i++){var a=TIDE[i-1],b=TIDE[i];if(t>=a.t&&t<=b.t)return a.v+(b.v-a.v)*(1-Math.cos(Math.PI*(t-a.t)/(b.t-a.t)))/2}return null}
 function tide(){if(!TIDE)return;var now=Date.now(),v=level(now);if(v===null)return;
@@ -133,7 +191,7 @@ function loadTide(){var d=new Date(Date.now()-864e5),ds=d.getFullYear()+String(d
     if(!j.predictions)return;TIDE=j.predictions.map(function(p){return{t:new Date(p.t.replace(' ','T')).getTime(),v:+p.v,hi:p.type=='H'}});tide()})}
 $('tplace').textContent=TIDE_NAME;
 function load(){loadWeather();loadTide()}
-clock();load();radio();
+build();clock();load();radio();
 setInterval(function(){clock();radio()},1000);
 setInterval(function(){weather();tide()},60000);
 setInterval(load,900000);
