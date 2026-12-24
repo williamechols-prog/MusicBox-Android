@@ -23,6 +23,8 @@ input{box-sizing:border-box;height:52px;background:#101b27;color:#e8edf2;border:
 #home.warn #alert{display:flex}
 #home.warn #top{height:120px!important}
 #home.warn #time{font-size:66px!important;line-height:66px!important}
+#home.warn #baro{padding:4px}
+#home.warn #dial{height:44px}
 #home.warn #town{height:28px}
 #town{align-self:flex-start;display:block;height:32px;max-width:100%;padding:0 12px;margin-bottom:2px;font-size:17px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #town::after{content:' \25BE';color:#d5a84b}
@@ -34,10 +36,16 @@ input{box-sizing:border-box;height:52px;background:#101b27;color:#e8edf2;border:
 <div class="page" id="home">
   <button id="alert" onclick="show('warnings')"><span></span></button>
   <div class="row" id="top" style="height:132px">
-    <div style="width:356px;padding-left:8px;display:flex;flex-direction:column;justify-content:center">
+    <div style="width:220px;flex:none;padding-left:4px;display:flex;flex-direction:column;justify-content:center">
       <button id="town" onclick="openLocation()"></button>
       <div class="big" style="display:flex;align-items:baseline;gap:8px"><div id="time" style="font-size:78px;line-height:76px;font-variant-numeric:tabular-nums"></div><div id="ampm" class="gold" style="font-size:28px"></div></div>
       <div id="date" class="mut" style="font-size:18px"></div>
+    </div>
+    <div id="baro" class="card" style="width:124px;flex:none;background:#101b27;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 4px">
+      <div class="mut" style="font-size:14px">Barometer</div>
+      <svg id="dial" width="96" height="52" viewBox="0 0 96 52"></svg>
+      <div class="big" style="font-size:26px;line-height:26px"><span id="inhg">–</span><span class="mut" style="font-size:14px"> inHg</span></div>
+      <div id="ptrend" class="gold" style="font-size:14px"></div>
     </div>
     <div class="card" style="flex:1;padding:10px 14px;display:flex;gap:12px;background:#101b27">
       <div style="width:150px;display:flex;flex-direction:column;justify-content:space-between">
@@ -181,6 +189,7 @@ function icon(c,day){var cl='M-8 4h15a6 6 0 0 0 0-12 8 8 0 0 0-15-1 7 7 0 0 0 0 
   if((c>=71&&c<=77)||c==85||c==86)s+='<path d="M-5 10h.1M2 11h.1M9 10h.1" stroke="#fff" stroke-width="3"/>';else if(c>=51)s+='<path d="M-5 8l-2 5M2 8l-2 5M9 8l-2 5" stroke="#5cc3e8"/>';return s}
 function weather(){if(!WX)return;var c=WX.current,h=WX.hourly,now=Date.now(),i=0;
   while(i<h.time.length-1&&h.time[i+1]*1000<=now)i++;
+  barometer(c.pressure_msl,h.pressure_msl&&h.pressure_msl[i-3]);
   $('temp').textContent=Math.round(c.temperature_2m)+'°';$('sky').textContent=SKY[c.weather_code]||'';
   var d=0;while(d<WX.daily.time.length-1&&WX.daily.time[d+1]*1000<=now)d++;
   $('hilo').textContent='H '+Math.round(WX.daily.temperature_2m_max[d])+'° · L '+Math.round(WX.daily.temperature_2m_min[d])+'°';
@@ -196,8 +205,20 @@ function weather(){if(!WX)return;var c=WX.current,h=WX.hourly,now=Date.now(),i=0
     g+='<text x="'+x+'" y="200" font-size="14" fill="#a9b6c3">'+DIR[Math.round(h.wind_direction_10m[j]/45)%8]+' '+Math.round(h.wind_speed_10m[j])+'</text>'});
   $('track').innerHTML=g}
 function point(){return PLACE.lat.toFixed(4)+','+PLACE.lon.toFixed(4)}
+// Sea-level pressure on a 29 to 31 inch dial; the trend compares with three hours ago
+function barometer(v,before){var g='',i,a;
+  function pt(a,r){return(48-r*Math.cos(a)).toFixed(1)+' '+(48-r*Math.sin(a)).toFixed(1)}
+  g+='<path d="M'+pt(0,42)+'A42 42 0 0 1 '+pt(Math.PI,42)+'" fill="none" stroke="#2b3b50" stroke-width="6" stroke-linecap="round"/>';
+  for(i=0;i<=8;i++){a=Math.PI*i/8;g+='<path d="M'+pt(a,34)+'L'+pt(a,i%4?30:27)+'" stroke="#a9b6c3" stroke-width="'+(i%4?1:2)+'"/>'}
+  if(v){a=Math.PI*Math.min(1,Math.max(0,(v*0.02953-29)/2));
+    g+='<path d="M48 48L'+pt(a,38)+'" stroke="#d5a84b" stroke-width="3" stroke-linecap="round"/>';
+    $('inhg').textContent=(v*0.02953).toFixed(2);
+    var d=before?v-before:0;$('ptrend').textContent=!before?'':d>=1?'\u25b2 Rising':d<=-1?'\u25bc Falling':'\u25cf Steady'}
+  else{$('inhg').textContent='\u2013';$('ptrend').textContent=''}
+  $('dial').innerHTML=g+'<circle cx="48" cy="48" r="4" fill="#e8edf2"/>'}
+
 function loadWeather(){
-  get('https://api.open-meteo.com/v1/forecast?latitude='+PLACE.lat+'&longitude='+PLACE.lon+'&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,is_day&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&timeformat=unixtime&forecast_days=3','wx2',function(j){WX=j;weather()});
+  get('https://api.open-meteo.com/v1/forecast?latitude='+PLACE.lat+'&longitude='+PLACE.lon+'&current=temperature_2m,weather_code,pressure_msl&past_days=1&hourly=pressure_msl,temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,is_day&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&timeformat=unixtime&forecast_days=3','wx2',function(j){WX=j;weather()});
   get('https://api.weather.gov/points/'+point(),'pt',function(p){get(p.properties.forecast,'nws',function(f){
     var q=f.properties.periods.filter(function(x){return new Date(x.endTime)>new Date()});
     if(q.length)describe(q)})})}
@@ -239,7 +260,7 @@ function pick(t){$('lnote').textContent='Finding the nearest tide station\u2026'
 function applyPlace(){gen++;got={};WX=TIDE=FORECAST=null;ALERTS=[];
   $('town').textContent=PLACE.town;$('tplace').textContent=PLACE.tide;
   ['temp','tnow'].forEach(function(i){$(i).textContent='\u2013'});['sky','hilo','tnext'].forEach(function(i){$(i).textContent=''});
-  $('ttrend').textContent=PLACE.station?'Waiting for data':'No tides inland';$('tide').innerHTML='';$('track').innerHTML='';
+  $('ttrend').textContent=PLACE.station?'Waiting for data':'No tides inland';$('tide').innerHTML='';$('track').innerHTML='';barometer();
   $('desc').textContent='Waiting for the forecast. Check Wi-Fi if this stays.';alerts();load()}
 
 function level(t){for(var i=1;i<TIDE.length;i++){var a=TIDE[i-1],b=TIDE[i];if(t>=a.t&&t<=b.t)return a.v+(b.v-a.v)*(1-Math.cos(Math.PI*(t-a.t)/(b.t-a.t)))/2}return null}
