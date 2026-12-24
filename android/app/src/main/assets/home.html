@@ -17,18 +17,27 @@ input{box-sizing:border-box;height:52px;background:#101b27;color:#e8edf2;border:
 .chip{flex:1;height:44px;font-size:16px}
 .res{flex:none;display:flex;align-items:center;gap:12px;height:62px;padding:0 12px}
 .res button{width:120px;height:46px;font-size:17px}
+#alert{display:none;flex:none;height:28px;border:0;border-radius:8px;background:#f2a900;color:#111;font-size:16px;white-space:nowrap;overflow:hidden;padding:0 12px}
+#alert span{overflow:hidden;text-overflow:ellipsis}
+#home.warn{padding:8px 16px;gap:8px}
+#home.warn #alert{display:flex}
+#home.warn #top{height:120px!important}
+#home.warn #time{font-size:88px!important;line-height:86px!important}
+#home.warn #tide{height:96px;align-self:center}
+#home.warn #tnow{font-size:38px!important;line-height:38px!important}
 .mut{color:#a9b6c3}.gold{color:#d5a84b}.blue{color:#5cc3e8}
 </style></head><body>
 <div id="stage">
 <div class="page" id="home">
-  <div class="row" style="height:132px">
+  <button id="alert" onclick="show('warnings')"><span></span></button>
+  <div class="row" id="top" style="height:132px">
     <div style="width:356px;padding-left:8px;display:flex;flex-direction:column;justify-content:center">
       <div class="big" style="display:flex;align-items:baseline;gap:8px"><div id="time" style="font-size:100px;line-height:96px;font-variant-numeric:tabular-nums"></div><div id="ampm" class="gold" style="font-size:28px"></div></div>
       <div id="date" class="mut" style="font-size:21px"></div>
     </div>
     <div class="card" style="flex:1;padding:10px 14px;display:flex;gap:12px;background:#101b27">
       <div style="width:150px;display:flex;flex-direction:column;justify-content:space-between">
-        <div class="mut" style="font-size:14px">Tide · <span id="tplace"></span></div>
+        <div class="mut" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Tide · <span id="tplace"></span></div>
         <div id="tnow" class="big blue" style="font-size:44px;line-height:44px">–</div>
         <div id="ttrend" style="font-size:17px">Waiting for data</div>
         <div id="tnext" class="gold" style="font-size:14px"></div>
@@ -47,7 +56,7 @@ input{box-sizing:border-box;height:52px;background:#101b27;color:#e8edf2;border:
   <div class="row" style="height:56px">
     <button style="flex:1;border-color:#d5a84b" onclick="Home.sonorine()">&#9835;&nbsp; Sonorine</button>
     <button style="flex:1" onclick="show('radio')">&#128251;&nbsp; Web radio</button>
-    <button style="flex:1" onclick="Home.wifi()">Wi-Fi settings</button>
+    <button id="town" style="flex:1;white-space:nowrap;overflow:hidden" onclick="openLocation()"></button>
   </div>
 </div>
 <div class="page" id="radio" style="display:none">
@@ -75,16 +84,33 @@ input{box-sizing:border-box;height:52px;background:#101b27;color:#e8edf2;border:
     <button style="height:30px;width:190px;font-size:15px" onclick="save(null)">Restore original</button></div>
   <div id="results" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px"></div>
 </div>
+<div class="page" id="loc" style="display:none">
+  <div class="row" style="height:52px">
+    <button style="width:120px" onclick="show('home')">&#8249;&nbsp; Back</button>
+    <input id="qtown" placeholder="Town or ZIP code" style="flex:1;min-width:0" autocomplete="off" enterkeyhint="search">
+    <button style="width:130px;border-color:#d5a84b" onclick="findTown()">Search</button>
+  </div>
+  <div id="lnote" class="mut" style="font-size:16px"></div>
+  <div id="towns" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px"></div>
+</div>
+<div class="page" id="warnings" style="display:none">
+  <div class="row" style="height:52px;align-items:center">
+    <button style="width:120px;height:52px" onclick="show('home')">&#8249;&nbsp; Back</button>
+    <div class="big" style="font-size:30px;color:#f2a900">Weather alerts</div>
+  </div>
+  <div id="alerts" class="card" style="flex:1;min-height:0;overflow-y:auto;padding:12px 16px;font-size:17px;line-height:24px;white-space:pre-line"></div>
+</div>
 </div>
 <script>
-// Change these to move the display somewhere else.
-var LAT=48.1181, LON=-123.4307, TIDE_STATION='9444090', TIDE_NAME='Port Angeles';
+// Where the display is. Changed on screen with the town button.
+var PLACE={town:'Port Angeles',lat:48.1181,lon:-123.4307,station:'9444090',tide:'Port Angeles'};
+try{if(localStorage.place)PLACE=JSON.parse(localStorage.place)}catch(e){}
 var $=function(id){return document.getElementById(id)};
 var demo={sonorine:function(){},wifi:function(){},play:function(){},stop:function(){},volume:function(){},preview:function(){},save:function(){},state:function(){return'||'},night:function(){},stations:function(){return'[]'}};
 var Home=window.Home||demo;
 function fit(){var s=Math.min(innerWidth/960,innerHeight/480);$('stage').style.transform='translate(-50%,-50%) scale('+s+')'}
 addEventListener('resize',fit);fit();
-function show(p){['home','radio','search'].forEach(function(n){$(n).style.display=p==n?'flex':'none'});if(document.activeElement)document.activeElement.blur()}
+function show(p){['home','radio','search','loc','warnings'].forEach(function(n){$(n).style.display=p==n?'flex':'none'});if(document.activeElement)document.activeElement.blur()}
 function hm(d){return(d.getHours()%12||12)+':'+String(d.getMinutes()).padStart(2,'0')}
 function ap(d){return d.getHours()<12?'AM':'PM'}
 function clock(){var d=new Date();$('time').textContent=hm(d);$('ampm').textContent=ap(d);$('rclock').textContent=hm(d);
@@ -137,9 +163,10 @@ function radio(){var p=Home.state().split('|'),i=p[0]===''?-1:+p[0];
   list.forEach(function(s,k){$('st'+k).className=k==i?'on':''})}
 
 // Data, cached so a restart without Wi-Fi still shows the last forecast
-function get(url,key,done){fetch(url).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
-  try{localStorage[key]=JSON.stringify(j)}catch(e){}done(j)}).catch(function(){try{if(localStorage[key])done(JSON.parse(localStorage[key]))}catch(e){}})}
-var WX=null,TIDE=null;
+var gen=0;   // changes with the town, so late answers for the old one are ignored
+function get(url,key,done){var g=gen;fetch(url).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+  if(g!=gen)return;try{localStorage[key]=JSON.stringify(j)}catch(e){}done(j)}).catch(function(){try{if(g==gen&&localStorage[key])done(JSON.parse(localStorage[key]))}catch(e){}})}
+var WX=null,TIDE=null,ALERTS=[];
 var SKY={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Light showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Snow showers',95:'Thunderstorm',96:'Thunderstorm',99:'Thunderstorm'};
 var DIR=['N','NE','E','SE','S','SW','W','NW'];
 function icon(c,day){var cl='M-8 4h15a6 6 0 0 0 0-12 8 8 0 0 0-15-1 7 7 0 0 0 0 13z';
@@ -147,30 +174,67 @@ function icon(c,day){var cl='M-8 4h15a6 6 0 0 0 0-12 8 8 0 0 0-15-1 7 7 0 0 0 0 
   var s='<path d="'+cl+'" stroke="#c3ced9"/>';
   if((c>=71&&c<=77)||c==85||c==86)s+='<path d="M-5 10h.1M2 11h.1M9 10h.1" stroke="#fff" stroke-width="3"/>';else if(c>=51)s+='<path d="M-5 8l-2 5M2 8l-2 5M9 8l-2 5" stroke="#5cc3e8"/>';return s}
 function weather(){if(!WX)return;var c=WX.current,h=WX.hourly,now=Date.now(),i=0;
-  while(i<h.time.length-1&&new Date(h.time[i+1]).getTime()<=now)i++;
+  while(i<h.time.length-1&&h.time[i+1]*1000<=now)i++;
   $('temp').textContent=Math.round(c.temperature_2m)+'°';$('sky').textContent=SKY[c.weather_code]||'';
-  var t=new Date(),ds=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'),d=Math.max(0,WX.daily.time.indexOf(ds));
+  var d=0;while(d<WX.daily.time.length-1&&WX.daily.time[d+1]*1000<=now)d++;
   $('hilo').textContent='H '+Math.round(WX.daily.temperature_2m_max[d])+'° · L '+Math.round(WX.daily.temperature_2m_min[d])+'°';
   var idx=[],k;for(k=0;k<8&&i+k*3<h.time.length;k++)idx.push(i+k*3);
   var T=idx.map(function(j){return h.temperature_2m[j]}),lo=Math.min.apply(null,T),hi=Math.max.apply(null,T),span=Math.max(6,hi-lo);
   var X=idx.map(function(_,n){return 38+n*76.5}),Y=T.map(function(v){return 120-(v-lo)/span*42});
   var line='M'+X[0]+' '+Y[0];for(k=1;k<X.length;k++)line+='C'+(X[k-1]+38)+' '+Y[k-1]+' '+(X[k]-38)+' '+Y[k]+' '+X[k]+' '+Y[k];
   var g='<path d="'+line+'V126H38Z" fill="#2a2417"/><path d="'+line+'" fill="none" stroke="#d5a84b" stroke-width="3"/>';
-  idx.forEach(function(j,n){var x=X[n],y=Y[n],w=new Date(h.time[j]),r=h.precipitation_probability[j]||0,bh=Math.round(r*.3);
+  idx.forEach(function(j,n){var x=X[n],y=Y[n],w=new Date(h.time[j]*1000),r=h.precipitation_probability[j]||0,bh=Math.round(r*.3);
     g+='<text x="'+x+'" y="13" font-size="15" fill="#a9b6c3">'+(w.getHours()%12||12)+(w.getHours()<12?'a':'p')+'</text><g transform="translate('+x+' 36)" fill="none" stroke-width="2" stroke-linecap="round">'+icon(h.weather_code[j],h.is_day[j])+'</g>';
     g+='<circle cx="'+x+'" cy="'+y+'" r="4" fill="#d5a84b"/><text x="'+x+'" y="'+(y-9)+'" font-size="17" font-weight="600" fill="#e8edf2">'+Math.round(T[n])+'°</text>';
     g+='<rect x="'+(x-16)+'" y="'+(164-bh)+'" width="32" height="'+bh+'" rx="3" fill="#2a6f94"/><text x="'+x+'" y="180" font-size="14" fill="#5cc3e8">'+r+'%</text>';
     g+='<text x="'+x+'" y="200" font-size="14" fill="#a9b6c3">'+DIR[Math.round(h.wind_direction_10m[j]/45)%8]+' '+Math.round(h.wind_speed_10m[j])+'</text>'});
   $('track').innerHTML=g}
+function point(){return PLACE.lat.toFixed(4)+','+PLACE.lon.toFixed(4)}
 function loadWeather(){
-  get('https://api.open-meteo.com/v1/forecast?latitude='+LAT+'&longitude='+LON+'&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,is_day&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FLos_Angeles&forecast_days=3','wx',function(j){WX=j;weather()});
-  get('https://api.weather.gov/points/'+LAT+','+LON,'pt',function(p){get(p.properties.forecast,'nws',function(f){
+  get('https://api.open-meteo.com/v1/forecast?latitude='+PLACE.lat+'&longitude='+PLACE.lon+'&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,is_day&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&timeformat=unixtime&forecast_days=3','wx2',function(j){WX=j;weather()});
+  get('https://api.weather.gov/points/'+point(),'pt',function(p){get(p.properties.forecast,'nws',function(f){
     var q=f.properties.periods.filter(function(x){return new Date(x.endTime)>new Date()});
     if(q.length)describe(q)})})}
 // Show as much forecast as fits without cutting a sentence off
-function describe(q){var el=$('desc'),a=q[0].name+': '+q[0].detailedForecast,parts=a.split(/(?<=\.)\s+/);
+var FORECAST=null;
+function describe(q){FORECAST=q;var el=$('desc'),a=q[0].name+': '+q[0].detailedForecast,parts=a.split(/(?<=\.)\s+/);
   if(q[1])parts=parts.concat((q[1].name+': '+q[1].detailedForecast).split(/(?<=\.)\s+/));
   el.textContent=parts.join(' ');while(parts.length>1&&el.scrollHeight>el.clientHeight){parts.pop();el.textContent=parts.join(' ')}}
+
+// National Weather Service alerts for this spot
+var RANK={Extreme:0,Severe:1,Moderate:2,Minor:3,Unknown:4};
+function loadAlerts(){get('https://api.weather.gov/alerts/active?point='+point(),'alerts',function(j){
+  ALERTS=j.features.map(function(f){return f.properties}).sort(function(a,b){return(RANK[a.severity]||0)-(RANK[b.severity]||0)});alerts()})}
+function until(p){return new Date(p.ends||p.expires)}
+function alerts(){var on=ALERTS.filter(function(p){return until(p)>new Date()});
+  $('home').classList.toggle('warn',on.length>0);
+  if(on.length){var e=until(on[0]);$('alert').firstChild.textContent='\u26a0 '+on[0].event+' until '+e.toLocaleDateString('en-US',{weekday:'short'})+' '+hm(e)+' '+ap(e)+(on.length>1?' \u00b7 +'+(on.length-1)+' more':'')+' \u00b7 tap to read'}
+  $('alerts').textContent=on.map(function(p){return[p.event.toUpperCase(),p.headline,p.description,p.instruction].filter(Boolean).join('\n\n').replace(/([^\n])\n(?!\n)/g,'$1 ')}).join('\n\n\n')||'No alerts right now.'}
+
+// Changing the town
+function openLocation(){$('qtown').value='';$('towns').innerHTML='';$('lnote').textContent='Now showing '+PLACE.town+'. Type a new town or ZIP code.';show('loc')}
+$('qtown').onkeydown=function(e){if(e.key=='Enter')findTown()};
+function findTown(){var q=$('qtown').value.split(',')[0].trim();if(q.length<2)return;document.activeElement.blur();
+  $('lnote').textContent='Searching\u2026';$('towns').innerHTML='';
+  fetch('https://geocoding-api.open-meteo.com/v1/search?count=10&countryCode=US&name='+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(j){
+    var found=j.results||[];$('lnote').textContent=found.length?'Tap your town':'Nothing found. Try the town name without the state, or a ZIP code.';
+    found.forEach(function(t){var b=document.createElement('button');b.className='res';b.style.justifyContent='flex-start';
+      b.textContent=[t.name,t.admin2,t.admin1].filter(Boolean).join(', ');b.onclick=function(){pick(t)};$('towns').appendChild(b)})
+  }).catch(function(){$('lnote').textContent='Search failed. Check Wi-Fi and try again.'})}
+function miles(a,b,c,d){var r=Math.PI/180,x=Math.sin((c-a)*r/2),y=Math.sin((d-b)*r/2);return 7918*Math.asin(Math.sqrt(x*x+Math.cos(a*r)*Math.cos(c*r)*y*y))}
+function pick(t){$('lnote').textContent='Finding the nearest tide station\u2026';
+  fetch('https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=tidepredictions').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+    var best=null,far=1e9;j.stations.forEach(function(x){var m=miles(t.latitude,t.longitude,x.lat,x.lng);if(m<far){far=m;best=x}});
+    var near=best&&far<=60;   // farther than this is inland
+    PLACE={town:t.name,lat:t.latitude,lon:t.longitude,station:near?best.id:'',tide:near?best.name:'none nearby'};
+    try{localStorage.place=JSON.stringify(PLACE);['wx2','pt','nws','alerts','tide'].forEach(function(k){delete localStorage[k]})}catch(e){}
+    applyPlace();show('home')
+  }).catch(function(){$('lnote').textContent='Could not reach the tide service. Nothing was changed; try again.'})}
+function applyPlace(){gen++;WX=TIDE=FORECAST=null;ALERTS=[];
+  $('town').textContent=PLACE.town;$('tplace').textContent=PLACE.tide;
+  ['temp','tnow'].forEach(function(i){$(i).textContent='\u2013'});['sky','hilo','tnext'].forEach(function(i){$(i).textContent=''});
+  $('ttrend').textContent=PLACE.station?'Waiting for data':'No tides inland';$('tide').innerHTML='';$('track').innerHTML='';
+  $('desc').textContent='Waiting for the forecast. Check Wi-Fi if this stays.';alerts();load()}
 
 function level(t){for(var i=1;i<TIDE.length;i++){var a=TIDE[i-1],b=TIDE[i];if(t>=a.t&&t<=b.t)return a.v+(b.v-a.v)*(1-Math.cos(Math.PI*(t-a.t)/(b.t-a.t)))/2}return null}
 function tide(){if(!TIDE)return;var now=Date.now(),v=level(now);if(v===null)return;
@@ -186,14 +250,14 @@ function tide(){if(!TIDE)return;var now=Date.now(),v=level(now);if(v===null)retu
   TIDE.forEach(function(p){if(p.t>s&&p.t<e)g+='<text x="'+Math.min(348,Math.max(16,x(p.t)))+'" y="'+(p.hi?y(p.v)-7:y(p.v)-6)+'" font-size="13" fill="#e8edf2">'+p.v.toFixed(1)+'</text>'});
   ['12a','6a','12p','6p','12a'].forEach(function(n,i){g+='<text x="'+[12,92,182,272,350][i]+'" y="107" font-size="12" fill="#a9b6c3">'+n+'</text>'});
   $('tide').innerHTML=g}
-function loadTide(){var d=new Date(Date.now()-864e5),ds=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
-  get('https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&interval=hilo&datum=MLLW&time_zone=lst_ldt&units=english&format=json&station='+TIDE_STATION+'&begin_date='+ds+'&range=96','tide',function(j){
+function loadTide(){if(!PLACE.station)return;var d=new Date(Date.now()-864e5),ds=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+  get('https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&interval=hilo&datum=MLLW&time_zone=lst_ldt&units=english&format=json&station='+PLACE.station+'&begin_date='+ds+'&range=96','tide',function(j){
     if(!j.predictions)return;TIDE=j.predictions.map(function(p){return{t:new Date(p.t.replace(' ','T')).getTime(),v:+p.v,hi:p.type=='H'}});tide()})}
-$('tplace').textContent=TIDE_NAME;
-function load(){loadWeather();loadTide()}
-build();clock();load();radio();
+function load(){loadWeather();loadTide();loadAlerts()}
+build();clock();applyPlace();radio();
 setInterval(function(){clock();radio()},1000);
-setInterval(function(){weather();tide()},60000);
+setInterval(function(){weather();tide();alerts();if(FORECAST)describe(FORECAST)},60000);
+setInterval(loadAlerts,300000);
 setInterval(load,900000);
 addEventListener('online',load);
 </script></body></html>
