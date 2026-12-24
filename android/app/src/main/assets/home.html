@@ -245,14 +245,15 @@ function tide(){if(!TIDE)return;var now=Date.now(),v=level(now);if(v===null)retu
   var next=TIDE.filter(function(e){return e.t>now})[0],d=new Date(next.t);
   $('tnow').textContent=v.toFixed(1)+' ft';$('ttrend').textContent=next.hi?'Rising':'Falling';
   $('tnext').textContent=(next.hi?'High ':'Low ')+hm(d)+' '+ap(d)+' · '+next.v.toFixed(1)+' ft';
-  var s=new Date();s.setHours(0,0,0,0);s=s.getTime();var e=s+864e5,pts=[],t;
+  var s=now-216e5,e=s+864e5,pts=[],t;   // rolling day: 6 hours back, 18 ahead
   for(t=s;t<=e;t+=9e5){var l=level(t);if(l!==null)pts.push([t,l])}
   var all=pts.map(function(p){return p[1]}),lo=Math.min.apply(null,all),hi=Math.max.apply(null,all);
   function x(t){return 2+(t-s)/864e5*360}function y(v){return 80-(v-lo)/(hi-lo||1)*60}
   var line=pts.map(function(p,i){return(i?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)}).join('');
   var g='<path d="'+line+'L362 92H2Z" fill="#163a50"/><path d="'+line+'" fill="none" stroke="#5cc3e8" stroke-width="3"/><line x1="'+x(now)+'" y1="6" x2="'+x(now)+'" y2="92" stroke="#d5a84b" stroke-width="2" stroke-dasharray="5 4"/><circle cx="'+x(now)+'" cy="'+y(v)+'" r="5" fill="#d5a84b"/>';
   TIDE.forEach(function(p){if(p.t>s&&p.t<e)g+='<text x="'+Math.min(348,Math.max(16,x(p.t)))+'" y="'+(p.hi?y(p.v)-7:y(p.v)-6)+'" font-size="13" fill="#e8edf2">'+p.v.toFixed(1)+'</text>'});
-  ['12a','6a','12p','6p','12a'].forEach(function(n,i){g+='<text x="'+[12,92,182,272,350][i]+'" y="107" font-size="12" fill="#a9b6c3">'+n+'</text>'});
+  var h=new Date(s);h.setMinutes(0,0,0);h.setHours(Math.ceil((h.getHours()+1)/6)*6);
+  for(;h.getTime()<e;h.setHours(h.getHours()+6))g+='<text x="'+Math.min(350,Math.max(12,x(h.getTime())))+'" y="107" font-size="12" fill="#a9b6c3">'+(h.getHours()%12||12)+(h.getHours()<12?'a':'p')+'</text>';
   $('tide').innerHTML=g}
 function loadTide(){if(!PLACE.station)return;var d=new Date(Date.now()-864e5),ds=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
   get('https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&interval=hilo&datum=MLLW&time_zone=lst_ldt&units=english&format=json&station='+PLACE.station+'&begin_date='+ds+'&range=96','tide',function(j){
