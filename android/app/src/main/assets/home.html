@@ -168,8 +168,10 @@ function radio(){var p=Home.state().split('|'),i=p[0]===''?-1:+p[0];
 
 // Data, cached so a restart without Wi-Fi still shows the last forecast
 var gen=0;   // changes with the town, so late answers for the old one are ignored
-function get(url,key,done){var g=gen;fetch(url).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
-  if(g!=gen)return;try{localStorage[key]=JSON.stringify(j)}catch(e){}done(j)}).catch(function(){try{if(g==gen&&localStorage[key])done(JSON.parse(localStorage[key]))}catch(e){}})}
+var got={};   // when each answer last arrived from the network
+function get(url,key,done,good){var g=gen;fetch(url).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+  if(g!=gen)return;if(good&&!good(j))throw 0;   // never let a bad answer replace a good saved one
+  got[key]=Date.now();try{localStorage[key]=JSON.stringify(j)}catch(e){}done(j)}).catch(function(){try{if(g==gen&&localStorage[key])done(JSON.parse(localStorage[key]))}catch(e){}})}
 var WX=null,TIDE=null,ALERTS=[];
 var SKY={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Light showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Snow showers',95:'Thunderstorm',96:'Thunderstorm',99:'Thunderstorm'};
 var DIR=['N','NE','E','SE','S','SW','W','NW'];
@@ -234,7 +236,7 @@ function pick(t){$('lnote').textContent='Finding the nearest tide station\u2026'
     try{localStorage.place=JSON.stringify(PLACE);['wx2','pt','nws','alerts','tide'].forEach(function(k){delete localStorage[k]})}catch(e){}
     applyPlace();show('home')
   }).catch(function(){$('lnote').textContent='Could not reach the tide service. Nothing was changed; try again.'})}
-function applyPlace(){gen++;WX=TIDE=FORECAST=null;ALERTS=[];
+function applyPlace(){gen++;got={};WX=TIDE=FORECAST=null;ALERTS=[];
   $('town').textContent=PLACE.town;$('tplace').textContent=PLACE.tide;
   ['temp','tnow'].forEach(function(i){$(i).textContent='\u2013'});['sky','hilo','tnext'].forEach(function(i){$(i).textContent=''});
   $('ttrend').textContent=PLACE.station?'Waiting for data':'No tides inland';$('tide').innerHTML='';$('track').innerHTML='';
@@ -257,12 +259,16 @@ function tide(){if(!TIDE)return;var now=Date.now(),v=level(now);if(v===null)retu
   $('tide').innerHTML=g}
 function loadTide(){if(!PLACE.station)return;var d=new Date(Date.now()-864e5),ds=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
   get('https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&interval=hilo&datum=MLLW&time_zone=lst_ldt&units=english&format=json&station='+PLACE.station+'&begin_date='+ds+'&range=96','tide',function(j){
-    if(!j.predictions)return;TIDE=j.predictions.map(function(p){return{t:new Date(p.t.replace(' ','T')).getTime(),v:+p.v,hi:p.type=='H'}});tide()})}
+    TIDE=j.predictions.map(function(p){return{t:new Date(p.t.replace(' ','T')).getTime(),v:+p.v,hi:p.type=='H'}});tide()},function(j){var p=j.predictions,n=Date.now();   // must cover the present
+      return p&&p.length>1&&new Date(p[0].t.replace(' ','T')).getTime()<n&&new Date(p[p.length-1].t.replace(' ','T')).getTime()>n})}
 function load(){loadWeather();loadTide();loadAlerts()}
 build();clock();applyPlace();radio();
 setInterval(function(){clock();radio()},1000);
 setInterval(function(){weather();tide();alerts();if(FORECAST)describe(FORECAST)},60000);
 setInterval(loadAlerts,300000);
+// Right after power-up Wi-Fi and the clock may not be ready, so keep asking until weather and tide arrive
+function stale(k){return!got[k]||Math.abs(Date.now()-got[k])>12e5}
+setInterval(function(){if(stale('wx2')){loadWeather();loadAlerts()}if(stale('tide'))loadTide()},20000);
 setInterval(load,900000);
 addEventListener('online',load);
 </script></body></html>
