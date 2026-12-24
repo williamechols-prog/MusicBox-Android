@@ -51,7 +51,7 @@ public class HomeActivity extends Activity {
 
     private class Bridge {
         @JavascriptInterface public void sonorine() { startActivity(new Intent(HomeActivity.this, MainActivity.class)); }
-        @JavascriptInterface public void wifi() { startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); }
+        @JavascriptInterface public void bluetooth() { startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); }
         @JavascriptInterface public String stations() { return RadioService.stationsJson(getApplicationContext()); }
         @JavascriptInterface public String state() { return RadioService.state(); }
         @JavascriptInterface public void play(int i) { RadioService.play(HomeActivity.this, i); }

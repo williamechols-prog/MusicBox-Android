@@ -22,7 +22,10 @@ input{box-sizing:border-box;height:52px;background:#101b27;color:#e8edf2;border:
 #home.warn{padding:8px 16px;gap:8px}
 #home.warn #alert{display:flex}
 #home.warn #top{height:120px!important}
-#home.warn #time{font-size:88px!important;line-height:86px!important}
+#home.warn #time{font-size:66px!important;line-height:66px!important}
+#home.warn #town{height:28px}
+#town{align-self:flex-start;display:block;height:32px;max-width:100%;padding:0 12px;margin-bottom:2px;font-size:17px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#town::after{content:' \25BE';color:#d5a84b}
 #home.warn #tide{height:96px;align-self:center}
 #home.warn #tnow{font-size:38px!important;line-height:38px!important}
 .mut{color:#a9b6c3}.gold{color:#d5a84b}.blue{color:#5cc3e8}
@@ -32,8 +35,9 @@ input{box-sizing:border-box;height:52px;background:#101b27;color:#e8edf2;border:
   <button id="alert" onclick="show('warnings')"><span></span></button>
   <div class="row" id="top" style="height:132px">
     <div style="width:356px;padding-left:8px;display:flex;flex-direction:column;justify-content:center">
-      <div class="big" style="display:flex;align-items:baseline;gap:8px"><div id="time" style="font-size:100px;line-height:96px;font-variant-numeric:tabular-nums"></div><div id="ampm" class="gold" style="font-size:28px"></div></div>
-      <div id="date" class="mut" style="font-size:21px"></div>
+      <button id="town" onclick="openLocation()"></button>
+      <div class="big" style="display:flex;align-items:baseline;gap:8px"><div id="time" style="font-size:78px;line-height:76px;font-variant-numeric:tabular-nums"></div><div id="ampm" class="gold" style="font-size:28px"></div></div>
+      <div id="date" class="mut" style="font-size:18px"></div>
     </div>
     <div class="card" style="flex:1;padding:10px 14px;display:flex;gap:12px;background:#101b27">
       <div style="width:150px;display:flex;flex-direction:column;justify-content:space-between">
@@ -56,7 +60,7 @@ input{box-sizing:border-box;height:52px;background:#101b27;color:#e8edf2;border:
   <div class="row" style="height:56px">
     <button style="flex:1;border-color:#d5a84b" onclick="Home.sonorine()">&#9835;&nbsp; Sonorine</button>
     <button style="flex:1" onclick="show('radio')">&#128251;&nbsp; Web radio</button>
-    <button id="town" style="flex:1;white-space:nowrap;overflow:hidden" onclick="openLocation()"></button>
+    <button style="flex:1" onclick="Home.bluetooth()">Bluetooth</button>
   </div>
 </div>
 <div class="page" id="radio" style="display:none">
@@ -106,7 +110,7 @@ input{box-sizing:border-box;height:52px;background:#101b27;color:#e8edf2;border:
 var PLACE={town:'Port Angeles',lat:48.1181,lon:-123.4307,station:'9444090',tide:'Port Angeles'};
 try{if(localStorage.place)PLACE=JSON.parse(localStorage.place)}catch(e){}
 var $=function(id){return document.getElementById(id)};
-var demo={sonorine:function(){},wifi:function(){},play:function(){},stop:function(){},volume:function(){},preview:function(){},save:function(){},state:function(){return'||'},night:function(){},stations:function(){return'[]'}};
+var demo={sonorine:function(){},bluetooth:function(){},play:function(){},stop:function(){},volume:function(){},preview:function(){},save:function(){},state:function(){return'||'},night:function(){},stations:function(){return'[]'}};
 var Home=window.Home||demo;
 function fit(){var s=Math.min(innerWidth/960,innerHeight/480);$('stage').style.transform='translate(-50%,-50%) scale('+s+')'}
 addEventListener('resize',fit);fit();
