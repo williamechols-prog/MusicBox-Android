@@ -1,5 +1,8 @@
 # Changelog
 
+## 4.6.1
+- **Gospel is slower** (about 86 to 110 BPM) and leans harder into the southern gospel piano: rolling arpeggios, broken-chord rolls and syncopated block chords, picked at random per section.
+
 ## 4.6.0
 - **Four new Studio styles.** *Jazz Quartet* (piano, upright bass and brushes with a sax, muted trumpet, vibes or guitar out front), *Brass* (a brass quartet: two trumpets, horn and trombone chords, tuba), *Hymn* (one congregational tune sung through in verses by organ, piano and choir, a lifted last verse and a plagal Amen) and *Gospel* (a southern gospel quartet: a driving piano, upright bass, organ, voices in harmony and a handclap backbeat).
 - **Renamed:** Jazz Trio is now *Jazz* (a variety of instruments, leaning to piano), Blues Shuffle is *Blues*, Folk is *Country*, Pop is *Vibes* (also in Retro Synth).
