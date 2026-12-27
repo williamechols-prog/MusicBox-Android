@@ -114,7 +114,7 @@ static int nearestChordTone(int p, const Chord &c, int tonic, int lo, int hi) {
 }
 
 // ===================================================================== song
-struct Sec { char type; int bar0, bars, energy, tonicShift, prog; };
+struct Sec { char type; int bar0, bars, energy, tonicShift, prog; int acts = -1; };   // acts: -1 = the style's roles for this energy; otherwise an override (varied intros)
 struct Nt { float t0, t1; uint8_t role, key, vel; };
 struct Ev { uint32_t t; uint8_t role, key, vel; };      // vel 0 = note off
 
@@ -131,6 +131,8 @@ struct Song {
   std::vector<Nt> notes;
   int prog[NR] = {0, 0, 0, 0, 0, 0, -1, -1, -1};
   int kit = 0;
+  int ySwap = 0;                    // 1: the melody changes to a second instrument (role Y) in some sections
+  int introMode = 0, formMode = 0;  // how this song begins and how its sections are arranged (kept for tests)
   float endSec = 0;
   uint32_t seed = 0;
 };
@@ -164,12 +166,12 @@ struct Composer {
   // Where each role sits against the beat, in ms (positive = behind), per style: the "pocket".
   float pocket(int role) const {
     static const int P[25][6] = {   // drums bass chord mel pad x
-      {0, 3, 9, 12, 0, 8},   {2, 6, 4, 14, 0, 8},   {0, 10, 10, 16, 6, 10}, {0, 6, 0, 10, 0, 8},  {0, 4, 0, 8, 0, 6},
-      {0, 6, 0, 10, 0, 8},   {0, 4, 3, 6, 0, 4},    {0, 9, 8, 12, 0, 8},    {0, 0, 0, 0, 0, 0},   {0, 0, 0, 2, 0, 2},
-      {0, 2, 0, 5, 0, 4},    {0, -3, -2, 4, 0, 2},  {0, 0, 0, 2, 0, 2},
+      {0, 3, 9, 12, 0, 8},   {0, 4, 0, 8, 0, 6},    {0, 6, 0, 10, 0, 8},    {0, 6, 0, 10, 0, 8},  {0, 4, 0, 8, 0, 6},
+      {0, 6, 0, 10, 0, 8},   {0, 4, 0, 8, 0, 4},    {0, 5, 3, 9, 0, 6},     {0, 0, 0, 0, 0, 0},   {0, 0, 0, 2, 0, 2},
+      {0, 2, 0, 5, 0, 4},    {0, -3, -2, 4, 0, 2},  {0, 3, 6, 10, 0, 6},
       {0, 0, 0, 0, 0, 0},    {0, 4, 0, 6, 0, 4},    {0, 0, 0, 3, 0, 2},     {0, 2, 0, 8, 0, 4},   {0, 3, 0, 4, 0, 3},   {0, 0, 0, 0, 0, 0},
       {0, 0, 0, 0, 0, 0},    {0, 6, 0, 10, 0, 8},
-      {0, 3, 8, 12, 0, 6},   {0, 6, 0, 8, 0, 6},    {0, 4, 0, 6, 0, 4},     {0, 6, 5, 10, 0, 6}};   // jazz quartet, brass, hymn, gospel
+      {0, 3, 8, 12, 0, 6},   {0, 0, 0, 0, 0, 0},    {0, 4, 0, 6, 0, 4},     {0, 2, 0, 2, 0, 2}};   // jazz piano, bpm trance, hymn, bpm deep
     int st = feel < 0 ? 0 : (feel > 24 ? 24 : feel);
     return P[st][role < 6 ? role : R_CHORD] / 1000.0f;
   }
@@ -194,6 +196,7 @@ struct Composer {
     vel += rng.r(9) - 4; if (vel < 1) vel = 1; if (vel > 127) vel = 127;
     sg->notes.push_back({a, b, (uint8_t)role, (uint8_t)key, (uint8_t)vel});
   }
+  int secActs(const Sec &s) const { return s.acts >= 0 ? s.acts : energyActs(s.energy); }
   int energyActs(int energy) const { return sd->act[energy < 0 ? 0 : (energy > 2 ? 2 : energy)]; }
 
   // ---- chord helpers
@@ -251,7 +254,7 @@ struct Composer {
   static bool isCymbal(int k) { return k == 49 || k == 51 || k == 53 || k == 55 || k == 57 || k == 46; }
   // fill families: 0 rock/pop, 1 jazz/bossa (soft snare comping), 2 shuffle blues, 3 orchestral/folk (toms and rims)
   int fillFamily() const {
-    switch (feel) { case 0: case 21: return 1; case 1: return 2; case 4: case 5: case 6: case 9: case 10: case 16: return 3; default: return 0; }
+    switch (feel) { case 0: case 21: case 12: case 7: return 1; case 4: case 5: case 6: case 9: case 10: case 16: case 1: case 2: return 3; default: return 0; }
   }
   void drumBar(int bar, int energy, bool fill, bool crash, bool first, int build) {
     const Lane *gr = sd->gr[energy >= 2 ? 1 : 0]; if (!gr) return;
@@ -260,7 +263,7 @@ struct Composer {
     int fam = fillFamily();
     int fillFrom = (fill || build == 2) ? S - (S == 16 ? 5 : 4) : S;
     if (build == 2) fillFrom = S - (S == 16 ? 8 : 6);       // the last bar before a chorus gets a longer roll
-    int ghostPct = feel == 11 ? 14 : (feel == 2 ? 8 : (feel == 12 ? 4 : 0));
+    int ghostPct = feel == 11 ? 14 : (feel == 12 || feel == 21 ? 4 : 0);
     for (const Lane *l = gr; l->key; l++) {
       int len = (int)strlen(l->pat);
       bool hat = l->key == CHH_K || l->key == 44;
@@ -664,7 +667,7 @@ struct Composer {
         if (!avoid(a)) p = a; else if (!avoid(b2)) p = b2;
       }
       // don't just repeat the previous note (unless the motif asks for it now and then)
-      if (i > 0 && p == prev && !rng.p(feel == 11 ? 45 : (feel == 7 ? 32 : 12))) {
+      if (i > 0 && p == prev && !rng.p(feel == 11 ? 45 : 12)) {
         int dir = mv < 0 ? -1 : (mv > 0 ? 1 : (rng.p(50) ? 1 : -1));
         int q = p;
         if (strong) { for (int d = 1; d <= 7; d++) { int a = p + dir * d, b2 = p - dir * d; if (a >= lo && a <= hi && chordHas(c, tonic, a)) { q = a; break; } if (b2 >= lo && b2 <= hi && chordHas(c, tonic, b2)) { q = b2; break; } } }
@@ -689,7 +692,7 @@ struct Composer {
       int vel = 62 + 11 * energy + (w[st] >= 4 ? 8 : 0) + (i == n - 1 ? -4 : 0);
       { int lift = (p - anchor) / 2; if (lift > 5) lift = 5; if (lift < -5) lift = -5; vel += lift; if (len <= 1) vel -= 5; }
       // a chromatic "scoop" into some long, on-beat notes where the genre speaks that way
-      if ((feel <= 1 || feel == 11 || feel == 12 || feel == 21) && i > 0 && len >= 4 && w[st] >= 4 && rng.p(feel == 1 ? 24 : 15) && g0 - 1.2f > (float)bar0 * S) {
+      if ((feel == 0 || feel == 11 || feel == 12 || feel == 21) && i > 0 && len >= 4 && w[st] >= 4 && rng.p(15) && g0 - 1.2f > (float)bar0 * S) {
         put(R_MEL, p - 1, vel - 20, g0 - 1.0f, g0 - 0.05f);
       }
       put(R_MEL, p, vel, g0, g1);
@@ -739,8 +742,8 @@ struct Composer {
   // ---- sustain: lets notes ring and join the way a player's hands, pedal and bow would
   enum { C_TIGHT = 0, C_LEGATO, C_PEDAL, C_SUSTAIN };
   static int famOf(int p) {   // instrument family from a General MIDI program (1000+ are the premium piano and basses)
-    if (p >= 1001) return 2;                       // basses
-    if (p == 1000 || (p >= 0 && p <= 5) || p == 7) return 1;   // piano
+    if (p == 1001 || p == 1002) return 2;          // basses
+    if (p == 1000 || p == 1003 || p == 1004 || (p >= 0 && p <= 5) || p == 7) return 1;   // piano
     if (p == 6) return 5;                          // harpsichord
     if ((p >= 8 && p <= 15) || p == 46) return 3;  // bells, mallets, harp: they ring on their own
     if (p >= 24 && p <= 31) return 4;              // guitars
@@ -760,9 +763,10 @@ struct Composer {
       int p = sg->prog[role]; if (p < 0) return C_TIGHT; fam = famOf(p);
     }
     switch (role) {
-      case R_CHORD: { static const bool hold[25] = {1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0}; if (!hold[feel < 0 ? 0 : (feel > 24 ? 24 : feel)]) return C_TIGHT;
+      case R_CHORD: { static const bool hold[25] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 0}; if (!hold[feel < 0 ? 0 : (feel > 24 ? 24 : feel)]) return C_TIGHT;
         return fam == 1 ? C_PEDAL : (fam == 6 || fam == 4 || fam == 3) ? C_SUSTAIN : C_TIGHT; }
-      case R_PAD: case R_Y: case R_Z: case R_V: return C_SUSTAIN;
+      case R_Y: if (sg->ySwap) return (fam == 5) ? C_TIGHT : C_LEGATO; return C_SUSTAIN;
+      case R_PAD: case R_Z: case R_V: return C_SUSTAIN;
       case R_BASS: return feel == 11 ? C_TIGHT : C_LEGATO;               // funk bass stays choppy
       case R_X: if (sd->xMode == X_STAB || sd->xMode == X_ROLL) return C_TIGHT; return (fam == 5) ? C_TIGHT : C_LEGATO;
       case R_MEL: if (feel == 11) return C_TIGHT; return (fam == 5) ? C_TIGHT : C_LEGATO;   // funk lines stay staccato
@@ -782,7 +786,7 @@ struct Composer {
       prev = &c;
     }
     const float barSec = st * S;
-    const bool tightBass = (feel == 11 || feel == 13 || feel == 18);
+    const bool tightBass = (feel == 11 || feel == 13 || feel == 18 || feel == 22 || feel == 24);
     for (int r = 0; r < NR; r++) {
       int cat = catFor(r); if (cat == C_TIGHT) continue;
       std::vector<int> idx; for (int i = 0; i < (int)nt.size(); i++) if (nt[i].role == r) idx.push_back(i);   // already in time order
@@ -813,8 +817,8 @@ struct Composer {
   // A wordless voice that turns up in some songs of a few styles: it either sings the melody ("vocalise"), or doubles the string pad as a choir, or both.
   // It is decided last, from the finished notes, so it never changes anything else in the song.
   void voxLayer(int style) {
-    const bool choir = style == 23 || style == 24;       // Hymn and Gospel always have voices
-    int chance = choir ? 100 : style == 4 ? 45 : style == 5 ? 50 : style == 9 ? 40 : style == 20 ? 55 : 0;
+    const bool choir = style == 23;                      // Hymn always has voices
+    int chance = choir ? 100 : style == 4 ? 45 : style == 5 ? 50 : style == 9 ? 40 : style == 20 ? 55 : style == 6 ? 50 : style == 2 ? 30 : 0;
     if (chance <= 0 || sg->retro) return;
     if (!rng.p(chance)) return;
     int mode = rng.r(3);                      // 0 sings the melody, 1 choir under the chorus, 2 both
@@ -840,6 +844,32 @@ struct Composer {
     }
   }
 
+  // The second instrument a song hands its tune to in some sections (a different colour, never the same family as the first).
+  int altProgram(int p) {
+    static const int pianoAlt[5] = {73, 40, 11, 24, 71};          // flute, violin, vibes, nylon guitar, clarinet
+    static const int pianoJazz[5] = {66, 59, 11, 26, 65};         // tenor sax, muted trumpet, vibes, jazz guitar, alto sax
+    static const int gtrAlt[4] = {P_PIANO, 11, 73, 40};
+    static const int strAlt[4] = {P_PIANO, 73, 71, 11};
+    static const int windAlt[4] = {P_PIANO, 11, 40, 59};
+    static const int malAlt[3] = {P_PIANO, 24, 73};
+    static const int synAlt[4] = {81, 87, 98, P_PIANO};
+    static const int brsAlt[3] = {73, 40, P_PIANO};
+    const int *a = pianoAlt; int n = 5;
+    const bool jazzy = feel == 0 || feel == 12 || feel == 21;
+    if (p == 1000 || p == 1003 || p == 1004 || (p >= 0 && p <= 7)) { if (jazzy) { a = pianoJazz; n = 5; } }
+    else if (p >= 8 && p <= 15) { a = malAlt; n = 3; }
+    else if (p >= 24 && p <= 31) { a = gtrAlt; n = 4; }
+    else if ((p >= 40 && p <= 51) || p == 52 || p == 53) { a = strAlt; n = 4; }
+    else if (p >= 56 && p <= 63) { a = brsAlt; n = 3; }
+    else if (p >= 64 && p <= 79) { a = windAlt; n = 4; }
+    else if (p >= 80) { a = synAlt; n = 4; }
+    else { a = windAlt; n = 4; }
+    int q = a[rng.r(n)];
+    if (q == p) q = a[(rng.r(n - 1) + 1 + (int)(q != a[0] ? 0 : 0)) % n];
+    if (q == p) q = P_PIANO == p ? 73 : P_PIANO;
+    return q;
+  }
+
   void compose(Song &song, int style, uint32_t seed, const StyleDef *defs) {
     seed &= 0x7FFFFFFFu; if (!seed) seed = 1;
     const int retroFlag = (style >> 5) & 1; style &= 31;
@@ -860,6 +890,8 @@ struct Composer {
     song.prog[R_MEL] = pick(sd->melProg); song.prog[R_CHORD] = pick(sd->chProg); song.prog[R_BASS] = pick(sd->bassProg);
     song.prog[R_PAD] = pick(sd->padProg); song.prog[R_X] = pick(sd->xProg); song.kit = pick(sd->kit);
     song.prog[R_Y] = -1; song.prog[R_Z] = -1; song.prog[R_V] = -1;
+    { auto isPno = [](int p) { return p == 1000 || p == 1003 || p == 1004; };   // one piano plays both hands
+      if (isPno(song.prog[R_MEL]) && isPno(song.prog[R_CHORD]) && rng.p(80)) song.prog[R_CHORD] = song.prog[R_MEL]; }
     { int any = sd->act[0] | sd->act[1] | sd->act[2];          // only styles that use the extra voices choose for them, so older songs are unchanged
       if (any & A_Y) song.prog[R_Y] = pick(sd->yProg);
       if (any & A_Z) song.prog[R_Z] = pick(sd->zProg); }
@@ -871,6 +903,51 @@ struct Composer {
     // form
     int nF = 0; while (nF < 4 && sd->form[nF]) nF++;
     parseForm(sd->form[rng.r(nF)], song.secs);
+    // ---- variety. Every style: the order of the sections, the way the song begins, and who plays the tune are decided per song.
+    const int anyActs = sd->act[0] | sd->act[1] | sd->act[2];
+    const bool fixedForm = feel == 23;                         // a hymn is sung through in its own order
+    if (!fixedForm) {
+      int r = rng.r(100), firstA = -1, firstB = -1, lastB = -1, hasC = -1;
+      for (int i = 0; i < (int)song.secs.size(); i++) {
+        char t = song.secs[i].type;
+        if (t == 'A' && firstA < 0) firstA = i;
+        if (t == 'B') { if (firstB < 0) firstB = i; lastB = i; }
+        if (t == 'C' && hasC < 0) hasC = i;
+      }
+      if (r < 18 && firstA >= 0 && firstB > firstA) {          // the hook first: a short chorus before the first verse
+        Sec h{}; h.type = 'B'; h.bars = 4; h.energy = 2;
+        song.secs.insert(song.secs.begin() + firstA, h); song.formMode = 1;
+      } else if (r < 36 && hasC < 0 && lastB > 0) {            // an instrumental solo before the last chorus
+        Sec s2{}; s2.type = 'C'; s2.bars = song.secs[lastB].bars >= 8 ? 8 : 4; s2.energy = feel == 20 ? 2 : 1;
+        song.secs.insert(song.secs.begin() + lastB, s2); song.formMode = 2;
+      } else if (r < 50 && firstA >= 0 && firstB - firstA >= 2 && song.secs[firstA + 1].type == 'A') {   // the chorus comes sooner: one verse fewer
+        song.secs.erase(song.secs.begin() + firstA + 1); song.formMode = 3;
+      }
+    }
+    if (!song.secs.empty() && song.secs[0].type == 'I' && !fixedForm) {      // how the song begins
+      const bool hasM = (anyActs & A_M) != 0, hasGroove = (anyActs & (A_D | A_B)) != 0;
+      int r = rng.r(100);
+      int m = r < 30 ? 0 : (r < 45 ? 1 : (r < 60 ? 2 : (r < 70 ? 3 : (r < 85 ? 4 : 5))));
+      if (m == 1 && !hasM) m = 0;
+      if (m == 2 && !hasGroove) m = 0;
+      if (m == 4 && !(hasM && (anyActs & (A_C | A_P)))) m = 0;
+      Sec &I = song.secs[0]; const int a0 = sd->act[0];
+      switch (m) {
+        case 1: I.energy = 1; I.acts = (a0 | A_M | (anyActs & (A_C | A_P))) & ~A_D; break;      // the tune first, over the chords
+        case 2: I.energy = 1; I.acts = (a0 | (anyActs & (A_D | A_B | A_C))) & ~A_M; break;      // the groove first
+        case 3: I.energy = 1; I.acts = sd->act[1]; break;                                          // everybody at once
+        case 4: I.energy = 1; I.acts = (anyActs & (A_C | A_M)) | (a0 & A_P); break;               // a soloist and the chords
+        case 5: song.secs.erase(song.secs.begin()); break;                                         // straight into the first verse
+        default: break;
+      }
+      song.introMode = m;
+    }
+    // who plays the tune: in some songs it passes to a second instrument in the choruses or the solo
+    int swapAlt = -1, swapMode = 0;
+    if (!fixedForm && (anyActs & A_M) && !(anyActs & A_Y) && song.prog[R_MEL] >= 0 && rng.p(55)) {
+      swapAlt = altProgram(song.prog[R_MEL]);
+      swapMode = rng.r(4);       // 0 choruses, 1 the solo (and the last chorus), 2 choruses and solo, 3 the last chorus and the solo
+    }
     // progression banks
     const char *const *bank = song.minor ? sd->min : sd->maj;
     int nP = 0; while (nP < 8 && bank[nP]) nP++;
@@ -881,8 +958,13 @@ struct Composer {
     auto totalBars = [&]() { int t = 0; for (auto &s : song.secs) t += s.bars; return t; };
     float barSec = song.stepSec * S;
     while (totalBars() * barSec < 150.0f && song.secs.size() < 24) {
-      // insert a repeat of the last B (or A) before the outro
-      int at = (int)song.secs.size() - 1; Sec rep = song.secs[std::max(1, at - 1)]; if (rep.type == 'I') rep = song.secs[at - 1];
+      // a longer song goes round again: verse and chorus alternate (a verse after a chorus, a chorus after a verse), so it never drones on one section
+      int at = (int)song.secs.size() - 1;
+      const char want = (song.secs[at - 1].type == 'B') ? 'A' : 'B';
+      Sec rep = song.secs[std::max(0, at - 1)];
+      for (int i = at - 1; i >= 0; i--) if (song.secs[i].type == want) { rep = song.secs[i]; break; }
+      if (rep.type == 'I' || rep.type == 'O') rep = song.secs[std::max(1, at - 1)];
+      rep.acts = -1; rep.energy = rep.type == 'A' ? 1 : (rep.type == 'B' ? 2 : rep.energy);
       song.secs.insert(song.secs.begin() + at, rep);
     }
     // modulation: lift the last chorus
@@ -949,7 +1031,7 @@ struct Composer {
     int prevEnergy = 0;
     for (int si = 0; si < (int)song.secs.size(); si++) {
       Sec &s = song.secs[si];
-      int acts = energyActs(s.energy);
+      int acts = secActs(s);
       int endBar = s.bar0 + s.bars; bool isLastSec = si == (int)song.secs.size() - 1;
       int lastNormal = isLastSec ? endBar - 1 : endBar;    // final bar is handled separately
       int compIdx = (s.type == 'B') ? cB : (s.type == 'C') ? cC : (s.type == 'A') ? cA : cI;
@@ -967,8 +1049,7 @@ struct Composer {
         if (acts & A_Y) arpGuitarBar(b, s.energy);
         if (acts & A_Z) powerChordBar(b, s.energy);
       }
-      if ((acts & A_M) && s.type != 'I' && s.type != 'O') genMelody(s);
-      else if ((acts & A_M) && s.type == 'O') { /* outro: no new tune */ }
+      if ((acts & A_M) && s.type != 'O') genMelody(s);
       prevEnergy = s.energy;
     }
     // layers derived from the melody
@@ -1053,6 +1134,29 @@ struct Composer {
       }
     }
     voxLayer(style);
+    if (swapAlt >= 0 && !sg->retro) {                       // hand the tune to the second instrument in the chosen sections (Studio only: Retro Synth plays one voice per role)
+      int lastBi = -1, nC = 0;
+      for (int i = 0; i < (int)song.secs.size(); i++) { if (song.secs[i].type == 'B') lastBi = i; if (song.secs[i].type == 'C') nC++; }
+      std::vector<char> sw(song.secs.size(), 0);
+      for (int i = 0; i < (int)song.secs.size(); i++) {
+        char t = song.secs[i].type;
+        bool on = false;
+        if (swapMode == 0) on = t == 'B';
+        else if (swapMode == 1) on = nC ? t == 'C' : i == lastBi;
+        else if (swapMode == 2) on = t == 'B' || t == 'C';
+        else on = t == 'C' || i == lastBi;
+        sw[i] = on;
+      }
+      bool any = false; for (char x : sw) any = any || x;
+      if (any) {
+        song.ySwap = 1; song.prog[R_Y] = swapAlt;
+        for (auto &n : song.notes) {
+          if (n.role != R_MEL) continue;
+          int b = 0; while (b + 1 < song.nBars && song.barT[b + 1] <= n.t0) b++;
+          if (sw[song.secOf[b]]) n.role = R_Y;
+        }
+      }
+    }
     // finish: sort out overlaps, compute the end
     std::stable_sort(song.notes.begin(), song.notes.end(), [](const Nt &a, const Nt &b) { return a.t0 < b.t0; });
     if (!gStudioNoShape) shapeNotes();
@@ -1149,7 +1253,7 @@ struct PingPong {
 static tsf *gBase = nullptr;
 static tsf *gPrem = nullptr;   // optional premium bank (sampled piano and basses); presets are addressed as program 1000 + n
 static int gmFallback(int prog) {   // what plays when the premium bank is absent
-  switch (prog) { case 1000: return 0; case 1001: return 32; case 1002: return 33; default: return prog >= 1000 ? 0 : prog; }
+  switch (prog) { case 1000: return 0; case 1001: return 32; case 1002: return 33; case 1003: return 1; case 1004: return 2; default: return prog >= 1000 ? 0 : prog; }
 }
 static std::mutex gFontLock;
 static const float ROLE_PAN[NR] = {0.5f, 0.5f, 0.38f, 0.58f, 0.5f, 0.70f, 0.30f, 0.62f, 0.50f};
@@ -1165,6 +1269,7 @@ static const float RETRO_TRIM[3][NR] = {
   {0.62f, 1.0f, 1.4f, 1.25f, 1.7f, 1.5f}};
 
 struct Studio {
+  float rPan[NR], rWide[NR], rSend[NR], rHp[NR]; int rWdly[NR];   // the role tables above, copied per song (a swapped melody voice takes the melody's place)
   tsf *t[NR] = {nullptr};        // the synth that is playing for each role this song
   tsf *tb[NR] = {nullptr};       // copy of the base bank
   tsf *tp[NR] = {nullptr};       // copy of the premium bank (if loaded)
@@ -1226,14 +1331,18 @@ struct Studio {
     alloc(); if (!retroOn) makeTsf();
     static const float vols[NR] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     for (int r = 0; r < NR; r++) {
-      roleGain[r] = vols[r] * (r == R_V ? 38 : sd.vol[r]) / 100.0f * 1.0f;
+      int q = (r == R_Y && song.ySwap) ? (int)R_MEL : r;
+      rPan[r] = ROLE_PAN[q]; rWide[r] = ROLE_WIDE[q]; rSend[r] = ROLE_SEND[q]; rHp[r] = ROLE_HP[q]; rWdly[r] = ROLE_WDLY[q];
+    }
+    for (int r = 0; r < NR; r++) {
+      roleGain[r] = vols[r] * (r == R_V ? 38 : ((r == R_Y && song.ySwap) ? sd.vol[R_MEL] : sd.vol[r])) / 100.0f * 1.0f;
       if (retroOn) {
         static const float RG[NR] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};   // retro level trims, set by measurement
         roleGain[r] *= RG[r] * RETRO_TRIM[song.sdp->retro < 0 || song.sdp->retro > 2 ? 0 : song.sdp->retro][r];
         rs[r].reset(sd.retro, r < 6 ? r : R_CHORD); rs[r].seed = 12345u + (uint32_t)r * 777u;
         t[r] = nullptr;
         hp[r].clear();
-        if (ROLE_HP[r] > 0) hp[r].hp(ROLE_HP[r]); else hp[r].set(1, 0, 0, 1, 0, 0);
+        if (rHp[r] > 0) hp[r].hp(rHp[r]); else hp[r].set(1, 0, 0, 1, 0, 0);
         continue;
       }
       if (!tb[r]) continue;
@@ -1241,16 +1350,16 @@ struct Studio {
       int prog = r == R_DRUM ? song.kit : song.prog[r];
       if (prog >= 1000 && tp[r] && tsf_get_presetcount(tp[r]) > prog - 1000) {
         t[r] = tp[r]; prog -= 1000;
-        static const float PG[3] = {2.1f, 1.7f, 3.4f};   // level match: the sampled instruments are recorded quieter than the GM bank
-        if (prog >= 0 && prog < 3) roleGain[r] *= PG[prog];
+        static const float PG[5] = {2.1f, 1.7f, 3.4f, 2.4f, 2.6f};   // level match: the sampled instruments are recorded quieter than the GM bank
+        if (prog >= 0 && prog < 5) roleGain[r] *= PG[prog];
       }
       else { t[r] = tb[r]; if (prog >= 1000) prog = gmFallback(prog); }
       if (prog >= 0) tsf_channel_set_presetnumber(t[r], 0, prog, r == R_DRUM ? 1 : 0);
       tsf_channel_set_volume(t[r], 0, 1.0f);
-      tsf_channel_set_pan(t[r], 0, ROLE_PAN[r]); panW = -1.0f;
+      tsf_channel_set_pan(t[r], 0, rPan[r]); panW = -1.0f;
       for (int k = 0; k < 4; k++) tsf_render_float(t[r], bus[r], 512, 0);   // let the quick-released voices die so a song always starts clean
       hp[r].clear();
-      if (ROLE_HP[r] > 0) hp[r].hp(ROLE_HP[r]); else hp[r].set(1, 0, 0, 1, 0, 0);
+      if (rHp[r] > 0) hp[r].hp(rHp[r]); else hp[r].set(1, 0, 0, 1, 0, 0);
     }
     rv->init(sd.revT / 10.0f, 1.0f);
     dly.init((int)(3.0f * song.stepSec * SR));
@@ -1317,13 +1426,13 @@ struct Studio {
     if (panW != stW && !retroOn) {   // width changed: re-spread the instruments across the stereo field
       panW = stW;
       for (int r = 0; r < NR; r++) if (t[r]) {
-        float p = 0.5f + (ROLE_PAN[r] - 0.5f) * stW; p = p < 0 ? 0 : (p > 1 ? 1 : p);
+        float p = 0.5f + (rPan[r] - 0.5f) * stW; p = p < 0 ? 0 : (p > 1 ? 1 : p);
         tsf_channel_set_pan(t[r], 0, p);
       }
     }
     float pl[NR], pr[NR];   // Retro Synth voices are mono: place them with an equal-power pan
     for (int r = 0; r < NR; r++) {
-      float p = 0.5f + (ROLE_PAN[r] - 0.5f) * (stW < 1.0f ? stW : 1.0f); if (p < 0) p = 0; if (p > 1) p = 1;
+      float p = 0.5f + (rPan[r] - 0.5f) * (stW < 1.0f ? stW : 1.0f); if (p < 0) p = 0; if (p > 1) p = 1;
       pl[r] = cosf(p * 1.5707963f) * 1.4142f; pr[r] = sinf(p * 1.5707963f) * 1.4142f;
     }
     const float sideG = stW <= 1.0f ? stW : 1.0f + (stW - 1.0f) * 0.6f;
@@ -1335,15 +1444,15 @@ struct Studio {
         float rg = (gStudioMute >> r & 1) ? 0.0f : roleGain[r];
         float l = bus[r][2 * i] * rg, rr = bus[r][2 * i + 1] * rg;
         if (retroOn) { l *= pl[r]; rr *= pr[r]; }
-        if (ROLE_WIDE[r] > 0) {   // pseudo-stereo: delayed mid goes in with opposite signs left and right
+        if (rWide[r] > 0) {   // pseudo-stereo: delayed mid goes in with opposite signs left and right
           float mid = 0.5f * (l + rr); wbuf[r][wpos] = mid;
-          float sd2 = wbuf[r][(wpos - ROLE_WDLY[r]) & 1023] * ROLE_WIDE[r] * stW;
+          float sd2 = wbuf[r][(wpos - rWdly[r]) & 1023] * rWide[r] * stW;
           l += sd2; rr -= sd2;
         }
-        if (ROLE_HP[r] > 0) { l = hp[r].run(l, 0); rr = hp[r].run(rr, 1); }
+        if (rHp[r] > 0) { l = hp[r].run(l, 0); rr = hp[r].run(rr, 1); }
         L += l; R += rr;
         float m = (l + rr) * 0.5f;
-        send += m * ROLE_SEND[r];
+        send += m * rSend[r];
         if (r == R_MEL || r == R_X) dsend += m;
       }
       wpos = (wpos + 1) & 1023;
@@ -1546,7 +1655,7 @@ void st_debug_dump(int style, uint32_t seed) {
   int c; const StyleDef *d = studio_styles(&c); Composer comp; Song song; comp.compose(song, style, seed ? seed : 1, d);
   printf("style %s tonic %d minor %d bpm %d bars %d prog mel %d ch %d bass %d pad %d x %d kit %d\n", song.sdp->name, song.tonic, song.minor, song.bpm, song.nBars, song.prog[R_MEL], song.prog[R_CHORD], song.prog[R_BASS], song.prog[R_PAD], song.prog[R_X], song.kit);
   for (size_t i = 0; i < song.secs.size(); i++) printf("[%c%d@%d e%d]", song.secs[i].type, song.secs[i].bars, song.secs[i].bar0, song.secs[i].energy);
-  printf("\n");
+  printf("\nintro %d form %d swap %d y %d\n", song.introMode, song.formMode, song.ySwap, song.prog[R_Y]);
   for (int b = 0; b < song.nBars && b < 40; b++) {
     printf("bar %d (t%d):", b, song.tonicOf[b]);
     for (int h = 0; h < 2; h++) { const Chord &k = song.ch[h][b]; printf("  root %d {", k.root); for (int j = 0; j < k.n; j++) printf("%d ", k.iv[j]); printf("}"); }

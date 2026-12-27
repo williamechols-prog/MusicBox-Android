@@ -68,6 +68,7 @@ chord anticipations, melodic scoops, and richer chords and progressions (6/9, m9
 
 ## Credits and licenses
 - **Salamander Grand Piano V3**, Alexander Holm, licensed CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Converted and trimmed for this app.
+- **Splendid Grand Piano** (Akai Steinway), Versilian Studios, public domain. Used for the Bright Grand voice.
 - **Karoryfer Meatbass** and **Karoryfer Growlybass**, Karoryfer Samplings, CC0.
 - **GeneralUser GS**, S. Christian Collins, free to use in software.
 - **TinySoundFont**, Bernhard Schelling, MIT / zlib style license.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.7.0
+- **Nine new Studio styles** in the slots of Blues, Lo-Fi Beats, Country, Reggae, Vibes, BPM, Jazz Quartet, Brass and Gospel (all removed): *Piano Classical*, *Piano Nocturne*, *Piano Cinema*, *Piano Easy*, *Jazz Piano*, *Jazz Vibes*, a new *BPM* (124 to 132) and two more of its kind, *BPM Trance* (136 to 142) and *BPM Deep* (110 to 118). Retro Synth is unchanged.
+- **Grouped keys.** The Studio grid has one family per row: pianos, jazz and keys, grooves, night and air, concert and other.
+- **Better pianos.** Two new piano voices join the Salamander grand: a brighter *Bright Grand* (Splendid Grand Piano, public domain) and a *Felt Piano* (Salamander, softened). The new piano styles pick between them. The bank grows to about 150 MB.
+- **More variety in every Studio style.** Songs now vary their form (hook first, an extra solo, one verse fewer), the way they begin (full intro, tune first, groove first, cold open, a lone soloist, no intro), and some sections hand the melody to a second instrument. Long songs alternate verse and chorus. Hymn keeps its fixed form.
+- Old song codes, saved songs and presets are cleared, since style numbers changed meaning.
+
 ## 4.6.1
 - **Gospel is slower** (about 86 to 110 BPM) and leans harder into the southern gospel piano: rolling arpeggios, broken-chord rolls and syncopated block chords, picked at random per section.
 

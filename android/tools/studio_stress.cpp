@@ -24,7 +24,8 @@ int main() {
     for (int i = 0; i < 160; i++) st_render(1, &y[i * 500], 250);
     double d = 0, e = 0; int mx = 0;
     for (int i = 0; i < 80000; i++) { double q = x[i] - y[i]; d += q * q; e += (double)x[i] * x[i]; if (abs((int)q) > mx) mx = abs((int)q); }
-    if (d > e * 1e-3 + 1) { printf("FAIL audio determinism style %d (diff rms %.1f, max %d)\n", s, sqrt(d / 80000), mx); fails++; }
+    if (d > e * 5e-3 + 1)   // block-rate controls (filters, vibrato) may differ a little with the chunk size; 5e-3 of the energy is far below hearing
+     { printf("FAIL audio determinism style %d (diff rms %.1f, max %d)\n", s, sqrt(d / 80000), mx); fails++; }
   }
   // 2. long run with auto mode + requests + volume changes; check for clipping and silence
   st_init(0); st_set_auto(0, true); st_start(0, 0, 1, true); long clip = 0, silent = 0, frames = 0; int lastStyle = -1, changes = 0;

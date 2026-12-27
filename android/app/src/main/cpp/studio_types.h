@@ -8,7 +8,7 @@ enum { A_D = 1, A_B = 2, A_C = 4, A_M = 8, A_P = 16, A_X = 32, A_Y = 64, A_Z = 1
 enum { CM_BLOCK = 0, CM_ARP, CM_ARPUD, CM_ALB, CM_STRUM, CM_SUS, CM_STAB, CM_BOOM };
 enum { SC_MAJ = 0, SC_MIN, SC_DOR, SC_MIX, SC_LYD, SC_PMAJ, SC_PMIN, SC_BLUES, SC_COUNT };
 // Programs 1000 and up address the premium bank (sampled piano and basses); without it they fall back to General MIDI.
-enum { P_PIANO = 1000, P_UPRIGHT = 1001, P_JBASS = 1002 };
+enum { P_PIANO = 1000, P_UPRIGHT = 1001, P_JBASS = 1002, P_BRIGHT = 1003, P_FELT = 1004 };   // P_BRIGHT: a bright Steinway grand; P_FELT: a dark, close, felt-damped piano
 // xMode: extra layer
 enum { X_NONE = 0, X_OCT, X_THIRD, X_ARP, X_PLUCK8, X_STAB, X_ROLL };
 

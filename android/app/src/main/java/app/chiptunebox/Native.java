@@ -36,8 +36,8 @@ final class Native {
     /** A style number is the Studio style id (0..24) plus RETRO (32) when Retro Synth should play it. */
     static final int RETRO = 32;
     static final int STUDIO_COUNT = 20;
-    /** The Studio styles in the order they appear on the keys. Arcade lives only in Retro Synth. Jazz Quartet, Brass, Hymn and Gospel (21..24) are new in 4.6; Chamber Strings, Celtic, Waltz and Random left the Studio grid. */
-    static final int[] STUDIO_IDS = {0, 21, 22, 3, 1, 5, 6, 7, 8, 23, 24, 11, 12, 20, 14, 15, 16, 17, 18, 2};
+    /** The Studio styles as they sit on the keys, one family per row of four: pianos; jazz and keys; grooves; night and air; concert and other. Arcade lives only in Retro Synth. 4.7 reused the old Blues, Lo-Fi, Country, Reggae, Vibes, BPM, Jazz Quartet, Brass and Gospel slots for the new piano, jazz and BPM styles. */
+    static final int[] STUDIO_IDS = {1, 2, 6, 7,   0, 21, 12, 3,   18, 22, 24, 8,   15, 17, 14, 5,   16, 23, 20, 11};
     /** The styles that have a Retro Synth voicing, in the order they appear on the keys. */
     static final int[] RETRO_IDS = {13, 14, 15, 12, 16, 17, 18, 19};
 
@@ -61,7 +61,7 @@ final class Native {
 
     /** Old builds stored style numbers with a different meaning; forget them once. */
     static void migrate(android.content.SharedPreferences p) {
-        if (p.getInt("layout", 0) < 4) p.edit().remove("style").putInt("layout", 4).remove("saved").apply();
+        if (p.getInt("layout", 0) < 5) p.edit().remove("style").putInt("layout", 5).remove("saved").remove("pre0_list").remove("pre1_list").remove("pre2_list").remove("pre3_list").apply();
     }
 
     private Native() {}
